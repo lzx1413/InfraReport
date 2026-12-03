@@ -43,35 +43,33 @@
 
 ## AI分析总结
 
-# VeOmni 昨日提交分析（第 1/1 批，共 2 条）
+# VeOmni 昨日提交分析（第 1/1 批）
 
 ## 1. 主要更新类型
-以**功能新增**和**缺陷修复**为主，附带文档与数据管线的健壮性改进：
-- 运算层面新增 FP8 精度相关算子功能；
-- 数据与文档层面修复文件枚举的容错问题。
+
+- **功能新增**：新增了 MXFP8（Microscaling FP8）格式的线性层和门控 MLP 算子实现
+- **Bug修复/健壮性增强**：数据文件收集函数中对不支持的文件类型增加警告并跳过处理
 
 ## 2. 关键变更点及其与项目方向的关系
-- **MXFP8 功能式线性层与门控 MLP 算子**：这是本次最核心的变更。MXFP8（Microscaling FP8）是一种低精度训练/推理格式，以块级缩放换取更高的计算吞吐和更小的显存占用。新增"功能式"（functional）实现意味着提供不依赖具体 Module 封装的可组合算子，便于在分布式训练框架中灵活拼装模型结构。
-- **`get_data_files` 跳过并告警不支持的文件**：修复了数据集准备阶段遇到非预期文件（如元数据、隐藏文件、特殊格式）时中断的问题，改为优雅降级——这直接服务于项目"Recipe Zoo"中各模态数据配方的通用性与开箱即用体验。
 
-两者分别对应 VeOmni 的两条主线：**高效的分布式训练内核**（算子/精度）与**跨模态数据准备**（多格式数据加载）。
+- **MXFP8 功能算子**：VeOmni 的核心定位是"以模型为中心的分布式训练配方库"，MXFP8 是当前大模型训练中主流的低精度训练格式（支持微缩放的 FP8 方案）。新增功能化的 MXFP8 linear 和 gated MLP，说明项目正在持续扩展其**混合精度训练算子库**，使用户能在不同硬件后端（如 NVIDIA Blackwell 架构原生支持 MXFP8）上直接使用高性能低精度算子，而无需依赖外部库的特定绑定。
+- **数据管道健壮性**：`get_data_files` 是数据加载的入口函数，增加对不支持文件的警告与跳过，直接对应项目"扩展任意模态训练"的目标——多模态数据集往往混杂各种文件格式，此修复降低了用户在配置异构数据集时的报错概率，提升了开箱即用体验。
 
 ## 3. 对项目的影响和潜在意义
-- 低精度算子的加入降低了大模型训练的显存与通信开销，符合"Scaling Any Modality Model Training"的目标，是面向真实大规模训练场景的性能演进；
-- 数据加载的容错修复降低了用户配置数据路径时的失败率，提升上手体验与 CI/文档示例的稳定性；
-- 二者共同增强框架在"精度—效率—易用性"三个维度上的成熟度。
+
+- **降低混合精度训练门槛**：功能化（functional）的 MXFP8 实现意味着不依赖模块化参数对象，更灵活地嵌入自定义训练流程，配合 VeOmni 的分布式配方可直接组合使用。
+- **提升数据加载容错性**：在多模态场景下，数据目录中常包含 README、元数据 JSON、缩略图等非训练文件，自动跳过避免了用户手动清理数据目录的负担。
+- 两项提交分别从**计算层**和**数据层**加固了训练基础设施，符合项目"降低大规模多模态训练复杂度"的总体方向。
 
 ## 4. 值得关注的技术点
-- **MXFP8 实现细节**：功能式设计是否复用 `torch` 的 `scaled_mm` 或自定义 kernel，是否覆盖反向传播与梯度缩放，是评估其生产可用性的关键；
-- **门控 MLP 覆盖范围**：是否兼容主流激活（SiLU/GLU）与常见隐藏层配置，决定其对现有模型配方的迁移成本；
-- **数据文件过滤策略**：告警 vs 报错的阈值、扩展名白名单如何配置，影响不同数据源（文本/图像/音视频）的兼容表现。
 
-## 5. 结合项目背景对整体发展的影响
-VeOmni 定位为"以模型为中心的分布式配方库"，README 强调通过统一配方扩展到任意模态与任意精度/并行策略的训练。昨日的两条提交恰好补齐了该定位的两个关键拼图：
-- **计算侧**：引入 MXFP8 表明项目在精度策略上从通用配置向低精度训练纵深推进，为更大规模、更多模态的配方提供底层算力支撑；
-- **数据侧**：健壮的文件枚举让各模态配方的数据准备流程更加可靠，减少"配错数据即失败"的摩擦。
+- **MXFP8 格式细节**：MXFP8 是 OCP 定义的微缩放 FP8 标准，每个 32 元素块共享一个指数缩放因子，相比传统 FP8 更易保证数值精度。功能化实现需要处理块对齐、缩放因子计算等底层细节，值得深入阅读代码实现方式。
+- **gated MLP 覆盖**：同时提供 gated MLP（如 SwiGLU 结构）的 MXFP8 版本，说明实现已覆盖主流 LLM 常用激活结构，而非仅支持朴素线性层。
+- **协作模式**：通过 PR 编号（#1407、#1522）合入，且有 Co-authored-by 标记，反映项目采用规范的开源协作流程。
 
-综合来看，这批提交在**性能演进**与**工程可靠性**两方面同步推进，是框架从"研究原型"走向"可复用训练平台"的典型信号。后续值得关注 MXFP8 算子在实际配方中的集成进度，以及是否会出现配套的端到端低精度训练示例，从而进一步夯实 VeOmni 在分布式多模态训练生态中的定位。
+## 5. 对项目发展的整体影响
+
+结合 README 背景，VeOmni 致力于为"任意模态模型"提供可扩展的分布式训练配方。这两项提交分别推进了两条关键能力线：**一是低精度计算算子的持续扩充**（对齐前沿硬件加速趋势，如 Blackwell 原生 MXFP8 支持），**二是数据管道对多模态异构数据的适配能力**。二者共同强化了项目"开箱即用、覆盖全栈"的定位，使 VeOmni 在大模型低精度训练和多模态数据管理两个维度上更具竞争力。未来可关注 MXFP8 算子是否进一步扩展到注意力机制等组件，以及是否有对应的性能基准测试数据发布。
 
 ## 详细提交记录
 
@@ -102,40 +100,40 @@ Co-authored-by: Coach257 <45021066+Coach257@users.noreply.github.com>
 
 - **描述**: Lightweight Image Video Action Generation Inference Framework
 - **语言**: Python
-- **星标数**: 3045
-- **最后更新**: 2026-12-02T09:13:20Z
+- **星标数**: 3048
+- **最后更新**: 2026-12-03T01:07:26Z
 
 ## 提交统计
 
 - **昨日提交总数**: 2
 - **提交者数量**: 2
-- **主要提交者**: Zicheng Weng, Yang Yong (雍洋)
+- **主要提交者**: Yang Yong (雍洋), Zicheng Weng
 
 ## AI分析总结
 
-# LightX2V 昨日提交分析（批次 1/1）
+## LightX2V 昨日提交分析
 
-## 1. 主要更新类型
-- **功能新增**为主：新增 CPU 权重预加载（preload）机制，属于启动加速类性能优化功能。
-- 附带一次**工程协作流程更新**：完善贡献代码相关的 skills 配置（#1781），属于开发规范/文档类维护。
+### 1. 主要更新类型
+- **功能新增**：CPU权重预加载缓存机制
+- **文档更新**：贡献指南改进
 
-## 2. 关键变更点及与项目方向的关系
-- 核心提交（#1780）实现了 Wan 与 H3 两类 worker **跨进程复用共享 CPU 权重**：通过独立的 preload 进程将模型权重常驻 CPU 内存，框架重启时无需重新加载权重。
-- 触发方式为在配置文件中加入 `"cpu_weight_store": "xxx"`，以配置驱动、低侵入的方式接入，符合该项目以配置文件管理推理管线的一贯风格。
-- 该功能直接服务于项目"轻量、快速"（LightX2V）的定位——缩短框架冷启动/重启时的 bootstrap 时间，是典型的启动阶段性能优化。
+### 2. 关键变更点
+- **权重缓存功能**：新增独立预加载进程，在CPU内存中保存模型权重，支持Wan和H3 worker共享复用
+- **触发方式**：通过配置文件添加 `cpu_weight_store` 参数启用
+- **贡献指南**：优化代码贡献流程说明
 
-## 3. 对项目的影响和潜在意义
-- **显著降低重复启动开销**：调试、扩缩容或故障恢复等需要频繁重启的场景中，省去权重重载时间，提升迭代与运维效率。
-- **资源利用更合理**：权重在 CPU 内存中共享复用，减少多次加载带来的内存峰值与 IO 压力。
-- 贡献流程的更新则有利于降低外部贡献门槛，配合其开源生态（Apache 2.0、双语文档）推进社区协作。
+### 3. 项目影响
+- **启动加速**：框架重启时无需重新加载权重，显著减少启动时间
+- **内存优化**：多worker共享CPU权重，避免重复加载
+- **开发效率**：清晰的贡献指南降低社区参与门槛
 
-## 4. 值得关注的技术点
-- 采用**独立 preload 进程**持有权重，而非进程内缓存，涉及跨进程内存共享与生命周期管理，需关注多 worker 并发访问时的同步与释放策略。
-- 同时覆盖 **Wan 和 H3 两类 worker**，说明权重复用做了抽象设计，具备一定通用性。
-- 配置项 `"cpu_weight_store"` 暗示存储路径/句柄的持久化方案，值得进一步确认其对不同量化精度权重的兼容性。
+### 4. 技术亮点
+- **进程隔离设计**：预加载进程独立于主框架，确保稳定性
+- **跨worker复用**：Wan和H3 worker共享权重机制，提高资源利用率
+- **配置驱动**：通过简单配置即可启用，用户体验友好
 
-## 5. 对项目发展的整体影响
-结合 README 可知，LightX2V 是一个面向视频生成/推理的轻量加速框架，配有完善文档与 Docker 支持，追求开箱即用与高效部署。本次提交在保持配置化、模块化设计的同时，针对真实使用中"频繁重启、重复加载权重"的痛点给出系统级优化，进一步夯实了项目"轻量快速"的核心卖点；而贡献规范的完善则表明项目正从功能打磨转向**工程化与社区生态并重**的成熟阶段，有利于吸引并留住开发者，推动框架持续演进。
+### 5. 对项目发展的意义
+这些提交强化了LightX2V"轻量化、快速"的核心定位。CPU权重缓存直接解决了视频生成模型权重大的痛点，通过预加载和内存复用技术显著提升框架性能。同时，完善的贡献指南为社区协作铺平道路，有助于吸引更多开发者参与。整体来看，这些改进使框架在实际部署场景中更加高效实用，为其在视频生成领域的竞争力提供了有力支撑。
 
 ## 详细提交记录
 
@@ -180,8 +178,8 @@ Co-authored-by: Yang Yong (雍洋) <yongyang1030@163.com>
 
 - **描述**: 📹 A more flexible framework that can generate videos at any resolution and creates videos from images. 
 - **语言**: Python
-- **星标数**: 2349
-- **最后更新**: 2026-12-01T07:40:20Z
+- **星标数**: 2350
+- **最后更新**: 2026-12-02T19:51:33Z
 
 ## 提交统计
 
@@ -205,45 +203,1411 @@ Co-authored-by: Yang Yong (雍洋) <yongyang1030@163.com>
 - **描述**: FlashInfer: Kernel Library for LLM Serving
 - **语言**: Cuda
 - **星标数**: 7053
-- **最后更新**: 2026-12-02T16:53:21Z
+- **最后更新**: 2026-12-02T22:23:56Z
 
 ## 提交统计
 
-- **昨日提交总数**: 19
-- **提交者数量**: 7
-- **主要提交者**: Devanshi Jain, Harrison Zhang, Vincent Zhang
+- **昨日提交总数**: 29
+- **提交者数量**: 13
+- **主要提交者**: Euynaheh, BrianXDong, Artem Perevedentsev
 
 ## AI分析总结
 
-# FlashInfer 昨日 19 个提交合并分析
+# FlashInfer 昨日 29 个提交合并分析
 
 ## 一、主要更新类型
-
-1. **性能优化（核心）**：大量"specialized"专用后端内核，覆盖注意力、MoE、GEMM、量化解码。
-2. **功能新增**：多节点专家并行（MegaMoE）、SM120 MoE 后端、QSA top-k 稀疏索引器。
-3. **CI/工程治理**：PR 质量门禁、API 兼容性扫描、工作流身份修复、测试套件扩充。
+昨日提交以**性能优化与专用内核新增**为主，辅以**Bug 修复、测试增强与工程流程治理**，覆盖 SM90/SM103/SM107/SM120 多代 GPU 架构。
 
 ## 二、关键变更点
+**性能与功能新增**
+- batch-invariant 路线继续推进：量化 API 消除每次调用的宿主开销（缓存全局 scale 常量、无宿主同步的跨流事件排序）；softmax/log_softmax/log_probs 通过重读型 cluster 成员在 B200 训练形状上追平 vLLM Triton，且严格保持逐位数值不变。
+- 专用 MoE 后端爆发式增长：SM90 fp8-block-scale 快速路径、SM90 W4A16 MXFP4 latent-MoE（FP32 累加消除精度损失）、SM120 NVFP4 MegaMoE（覆盖 RTX PRO 5000 系列 EP4/8/16）、SM120 FP8 block-scale MoE 与 fp8 decode GEMM，以及 MegaMoE 多机专家并行（NCCL GIN、FP8 per-tensor/blockwise）。全部以 allowlist 契约接入统一 `MoELayer` API，经 `backend=auto` 自动路由。
+- 注意力特化快速路径：SM103 DeepSeek-V4.1 稀疏 MLA 解码（MTP 验证 2.30x 加速）、SM103 fp8-QKV GQA 上下文注意力、SM90 FP8 分页 verify-decode（MTP）注意力内核（8 Q/1 KV 头、head dim 128、批 ≤128 等严格契约）、SM107 QSA top-k indexer CUDA 快路径、SDSA 索引器 FP8 支持（对接 vLLM Nemotron 需求）。
+- `per_token_group_quant_8bit` 新增 CuTe-DSL sm90 后端，服务 SGLang 式 FP8 serving 热点。
 
-- **专用后端规模化扩展**：覆盖 Hopper（SM90）、Rubin（SM103/107）、Blackwell 消费级（SM120）三代硬件，针对 DeepSeek、Nemotron、MiniMax 等架构提供 FP8-block-scale、MXFP4、NVFP4、W4A16 等量化内核，以及稀疏 MLA 解码、GQA prefill 快路径、verify-decode 注意力等。全部遵循统一模式：严格 allowlist 门控、`backend=auto` 跨后端 shootout 计时选拔、显式选择绝不静默回退、vendor 入口保持上游表面不变。
-- **多节点集群级 MoE（#5374）**：MegaMoE 在 SM90 上通过 NCCL GIN 跨 NVLink 域实现 FP8 MoE 推理，配合 NCCL 位码内联重写（避免 ptxas 串行化 wgmma）和 rail-proxy 设计（跨节点 token 经 RDMA-put 传递、避免中继 warpgroup），实现精细的通信-计算重叠。
-- **数值质量改进**：latent-MoE 以 FP32 累积取代 BF16 原子 combine，消除精度损失；部分提交诚实披露 BF16 概率累积的有效位数权衡。
-- **CI 质量治理体系**：新增 GPU 影响检查（LLM 辅助 opt-in 分析，文档/纯 CPU 改动直通，GPU 变更须机器人 `/bot run` 背书）；API 兼容性门禁静态扫描 BREAKING 变更且不执行 PR 代码，支持绑定 revision 的显式豁免；工作流拆分修复 Docker/nightly 排队失败。
-- **测试与兼容修复**：Cake FMHA 期望修复、batch-invariant NaN 页覆盖（验证 #10228）、CUTLASS DSL 4.9 acquire/commit 失衡修复、CI 镜像冒烟测试导入顺序修复。
+**修复与工程治理**
+- 修复 CuTe DSL 4.9 兼容性（`range` 值语义变化）、CUTLASS DSL acquire/commit 不平衡、测试导入作用域、Cake FMHA 测试预期、CI 镜像 PyTorch 导入顺序等问题；新增 NaN 页滑窗边界回归测试。
+- 三层变更门禁成型：GPU 行为变更需内部 bot 响应、API 破坏性变更自动检测并需显式批准、工作流身份拆分修复 CI 排队阻塞；PR 模板新增测试覆盖自报要求，NVIDIA guardword 自动合规检查落地。
 
 ## 三、项目影响与意义
-
-FlashInfer 正从"注意力内核库"演进为**覆盖注意力、MoE、稀疏解码、量化格式的全栈推理内核平台**，并沿三条主线推进：(a) 从单机内核扩展到多节点集群级 MoE 推理；(b) 持续抢占新硬件（SM120/Rubin）与新量化格式的性能高地；(c) 以统一 API + 安全路由把数百个特化内核收敛为易用的默认路径。CI 门禁体系则为 Kernel 正确性与 API 稳定性建立防线，支撑下游框架依赖，标志项目从功能迭代转向工程成熟度建设。这种"特化内核 + 通用路由 + 质量治理"的组合，使其能在吸收新模型架构与新硬件优化的同时不碎片化公共 API，对生态长期发展具有奠基意义。
+- **架构层面**：形成"专用 kernel + 统一 API + 自动路由 + 严格白名单"的可扩展矩阵，新增后端零配置生效、显式选择不静默回退，兼顾易用性与可审计性。
+- **生态层面**：补齐 SM107/SM120 新硬件与 DeepSeek/Nemotron 前沿模型覆盖，缩短与 vLLM/SGLang 的集成距离；多机 EP 支撑超大规模 serving 部署。
+- **治理层面**：项目正从快速迭代转向受控演进，API 与 GPU 行为稳定性获得与性能同等的重视，为生产级推理基础设施的长期地位奠定基础。
 
 ## 四、值得关注的技术点
+- 常量张量缓存的 CUDA 图捕获旁路设计与 L2 重读归约树重摆放（零数值变化）。
+- NCCL device bitcode 内联重写：不内联则 ptxas 忽略 `setmaxnreg` 并串行化 `wgmma`。
+- AI 生成内核的生产化范式：tvm-ffi 入口、JIT 构建、contract guard、warmup、telemetry、kill switch 完整框架。
+- FP8 MTP 内核 PV 阶段用 BF16 暂存的精度权衡（文档明确承认概率位丢失不可恢复）。
+- 保守性能工程观：token 分段带宽只服务实测获胜域、确定性 tie-break 保证选择可复现。
+- API 门禁通过扫描 git 对象而非执行 PR 代码，兼顾安全与准确。
 
-- **测量驱动的诚实路由**：SM90 MoE 仅服务实测占优的 T≤16 与 256≤T≤4096 区间，17–255 缺口有意拒绝；M=32 大 N 形状 GEMM"不达标不接入"；allowlist 外显式抛出带 `fallback_reasons` 的异常，杜绝静默降级。
-- **QSA 索引器**：补齐稀疏注意力"生产选择"环节，带确定性 tie-break 语义。
-- **AI 辅助内核开发工作流**：量化/GEMM 内核多为 agent 生成的 CUDA 内核，反映新开发范式。
-- **静态安全扫描**：API 门禁比较目标取自验证过的 test merge，避免误归因 main 同步变更；GPU 评估以完整钉定文件树校验路径，区分文件名证据与阻断性缺失。
-- **默认可见即自动可调优**：特化后端进入默认候选列表可被 autotune 观测，降低优化内核采用门槛。
+这些提交共同推动 FlashInfer 在性能精耕、跨代硬件覆盖与工程可靠性三条主线上协同演进，整体呈现健康而克制的发展态势。
 
 ## 详细提交记录
+
+### [76f90ef](https://github.com/flashinfer-ai/flashinfer/commit/76f90ef9495ddf8260f208409889a40cd5cb27e6)
+
+- **作者**: Brian K. Ryu
+- **时间**: 2026-12-02T22:03:22Z
+- **提交信息**: perf(batch_invariant): quantizer host overhead -- a cached global-scale constant, pass-through operands and no per-call imports or views (#9912)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+<!-- What does this PR do? Briefly describe the changes and why they’re
+needed. -->
+
+Follow-up to #9695 (the sampling entries) for the batch-invariant
+quantizers: `nvfp4_quantize(..., batch_invariant=True)` (per-tensor and
+per-token), `mxfp8_quantize(..., batch_invariant=True)` and
+`mxfp4_quantize(..., batch_invariant=True)`. No kernel output changes:
+every entry returns the same bits, the kernels, their compile keys and
+the dataflow are untouched; the changes are in the Python APIs.
+
+The levers, all in the API:
+
+* **The global scale** (`nvfp4_api._scale_tensor`): a 1-element fp32
+tensor on the input's device passes through as it stands; a Python float
+is a cached device constant -- one fill per (device, value) -- through
+the new `flashinfer/batch_invariant/const_tensor.py`, which carries
+#9695's semantics for such constants: the fill's event orders a reader
+on another stream (device side, no host synchronisation), a CUDA-graph
+capture bypasses the cache and fills its own tensor into the graph, the
+cache is bounded. The sampling API's scalar-filter cache (`_const_rows`,
+#9695) now delegates to the same helper; its cross-stream regression
+test is unchanged.
+* **Operands in the kernel's form pass through**: `_rows` returns a 2-D
+unit-stride input without a view; a 2-D input's outputs are not
+re-viewed to their own shape (the MXFP8 entry keeps its one dtype view);
+the per-call `from .nvfp4_kernel import ...` / `from ...utils import
+device_support_pdl` statements became module-level lookups resolved
+once.
+
+Host us per call (bf16, medians over the 9 cells per entry; the kernel
+time is unchanged):
+
+| entry | before | after | the operator's own path |
+|---|---|---|---|
+| `mxfp8_quantize` | 17.1 | 12.9 | 9.5 |
+| `mxfp4_quantize` | 17.3 | 13.8 | 13.6 |
+| `nvfp4_quantize`, global scale a device tensor | 20.6 | 15.0 | 15.2 |
+| `nvfp4_quantize`, global scale a Python float | 23.4 (two kernels) |
+16.0 (one kernel) | no float form |
+| `nvfp4_quantize(per_token_activation=True)` | 22.3 | 16.3 | 34.2
+(three kernels) |
+
+The `fp4_quantize(..., batch_invariant=True)` entry and the `out=` paths
+are unchanged in behaviour.
+
+## 🔍 Related Issues
+
+<!-- Link any related issues here -->
+
+#9009
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [ ] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [ ] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/...`
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+<!-- Optional: anything you'd like reviewers to focus on, concerns, etc.
+-->
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Improvements**
+  * Quantization avoids unnecessary output reshaping for 2D inputs.
+* Supported scale inputs produce consistent quantization results across
+CUDA streams and during CUDA graph replay.
+* Repeated constant values can be reused, while calls during CUDA graph
+capture continue to create fresh values.
+* Quantization and sampling reuse repeated constant values more
+consistently across supported operations.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+
+### [193fc3c](https://github.com/flashinfer-ai/flashinfer/commit/193fc3ccbacd95c29a057e34ca644d50c90a7389)
+
+- **作者**: Brian K. Ryu
+- **时间**: 2026-12-02T22:02:43Z
+- **提交信息**: perf(batch_invariant): `softmax` / `log_softmax` / `log_probs` at trainer shapes -- Perf tuning  (#10261)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+<!-- What does this PR do? Briefly describe the changes and why they’re
+needed. -->
+
+**Current PR does not result in bitwise numerics change**
+
+Under `batch_invariant=True` the three row reductions of the sampling
+family (`softmax`, `log_softmax`, `log_probs`: the class `lse.row`)
+trailed vLLM's Triton kernels on the B200 at trainer shapes -- 1024 rows
+and more of fp32 logits -- at 0.7-0.9x for V = 151936 and 0.3-0.6x for
+odd vocabularies (151643, the width vLLM hands the sampler for Qwen;
+Granite's 49155), while leading 3-20x at decode (the measurement of
+vllm-project/vllm#70929). This PR closes that inside FlashInfer. It
+changes no numerics: every dispatcher pick is a member of the class's
+enumerated configuration space, and the kernel changes are placements of
+the same reduction trees -- the suite checks every member of the space,
+the new ones included, bit for bit against the exact CPU model.
+
+**Why the old picks lost.** These kernels read a row two or three times
+(maximum, sum of exponentials, outputs). vLLM's Triton kernel does the
+same from memory and sits at ~95 % of the memory rate of three reads and
+a write, so a kernel that also takes its re-reads from memory can at
+best tie it. On top of that the re-reading members paid a per-vector
+bounds predicate and a `-inf` fill on every block, a padded tree's dead
+CTAs held SMs, and an odd vocabulary (rows that start at any element)
+loaded one element at a time.
+
+**What changes.**
+
+1. **Re-reading cluster members**: one row per cluster of 2-16 CTAs,
+every CTA re-reading its own share. A cluster of C CTAs keeps 1 / C of a
+single-CTA member's rows in flight, so the second and third reads come
+from L2. They extend the configuration space of these three entries only
+(`schedule.lse_valid_configs` = the shared `all_valid_configs` + these);
+the draw and support kernels keep the shared space.
+2. **The group form of the re-reading members**: a thread's share runs
+as a runtime loop over groups of G blocks. A group is warp-uniformly
+full (no predicate, no fill), boundary (the predicated form) or dead
+(the combine's identity). It is the member's own placement with the
+per-thread block factor split (G, share / G) -- the same tree. 3-9x less
+code per kernel.
+3. **Aligned pieces; the mixed-width form for odd vocabularies**: full
+groups load and store through explicit aligned pieces from the thread's
+run address. For rows that are only element-aligned the pieces follow
+the row's alignment class (address mod 4 elements): 2-4 loads per
+8-element run instead of 8, all inside the thread's own run. No staging
+copy is made (one would cost about as much as the kernel).
+4. **Live-CTA launch**: a re-reading cluster launches only the CTAs that
+own a block inside the vocabulary (5 of 8 at 151936); the absent ranks
+contribute the combine's identity at the cluster exchange.
+5. **The dispatcher**: in the throughput regime (rows >= the SM count)
+rows over 32768 elements take a re-reading cluster of 128-thread CTAs at
+~64 KB of the row per CTA, constant in the row count -- a deployment,
+and vLLM's warm-up, compile one kernel per (vocabulary, dtype, entry).
+Part-keyed constants from sweeps on the B200 and on Rubin: the cluster
+cap (8 CTAs on the B200 class, 16 from 2048 blocks of fp32; 16 on the
+Rubin class), the narrow-vector member for the B200 class's two-pass
+entry on fp32 rows from 1024 blocks (its wave of rows in flight fits the
+126 MB L2: `log_probs` at 151936 x 4096, 733 -> 524 us), and where the
+rule starts (aligned rows from 512 blocks on the Rubin class). The
+two-pass entry on aligned rows keeps main's pick below 1024 blocks: main
+reads those rows once with a register cluster, which is faster up to
+~1000-4000 rows. The latency regime (fewer rows than SMs) is untouched.
+6. **Host**: the dispatcher enumerates its spaces once per (vocabulary,
+element size), so a batch size it has not seen costs ~4 us instead of
+~120 us; a repeated call is unchanged (0.16 us).
+
+The kernels of every member that is not a re-reading member are
+untouched: their instruction streams are identical to main's (six
+register-kept members compared).
+
+**Measured.** CUPTI kernel time, L2 flushed before every call, mean of
+30 calls, exclusive GPU. The FlashInfer entries as vLLM calls them
+(`batch_invariant=True`; a 16-bit input with an fp32 row output),
+upstream main (90aeb74a9) against this branch, each from its own tree
+and workspace; vLLM's Triton kernels timed in the same session. B200
+(SM100, 148 SMs), the ratio vLLM / FlashInfer (> 1 = FlashInfer faster),
+main -> branch:
+
+| vocabulary | entry | fp32, 1024 rows | fp32, 4096 rows | bf16, 1024
+rows | bf16, 4096 rows |
+|---|---|---|---|---|---|
+| 151936 (padded) | `log_softmax` | 0.85 -> 1.31 | 0.72 -> 1.15 | 2.29
+-> 3.10 | 2.16 -> 2.92 |
+| 151936 (padded) | `softmax` | 0.87 -> 1.35 | 0.75 -> 1.24 | 2.27 ->
+3.07 | 2.14 -> 2.89 |
+| 151936 (padded) | `log_probs` | 1.06 -> 1.68 | 0.86 -> 1.46 | 1.59 ->
+2.51 | 1.01 -> 1.95 |
+| 151643 (odd) | `log_softmax` | 0.56 -> 1.42 | 0.49 -> 1.26 | 1.12 ->
+3.01 | 1.03 -> 2.63 |
+| 151643 (odd) | `softmax` | 0.64 -> 1.53 | 0.53 -> 1.30 | 1.13 -> 2.95
+| 1.10 -> 2.83 |
+| 151643 (odd) | `log_probs` | 0.84 -> 1.73 | 0.49 -> 1.26 | 0.79 ->
+2.92 | 0.48 -> 1.99 |
+| 128256 | `log_softmax` | 1.02 -> 1.38 | 0.87 -> 1.16 | 2.81 -> 3.23 |
+2.68 -> 3.08 |
+| 128256 | `softmax` | 1.03 -> 1.38 | 0.87 -> 1.12 | 2.78 -> 3.21 | 2.65
+-> 3.06 |
+| 128256 | `log_probs` | 1.60 -> 1.60 | 1.20 -> 1.20 | 2.55 -> 2.55 |
+1.70 -> 1.70 |
+| 32000 | `log_softmax` | 1.45 -> 1.46 | 1.35 -> 1.30 | 3.94 -> 3.94 |
+4.40 -> 4.39 |
+| 32000 | `softmax` | 1.45 -> 1.45 | 1.29 -> 1.30 | 3.80 -> 3.81 | 4.17
+-> 4.16 |
+| 32000 | `log_probs` | 1.87 -> 1.87 | 1.59 -> 1.59 | 2.49 -> 2.46 |
+2.35 -> 2.17 |
+| 49155 (odd) | `log_softmax` | 0.47 -> 1.30 | 0.27 -> 1.16 | 1.10 ->
+2.81 | 1.00 -> 2.78 |
+| 49155 (odd) | `softmax` | 0.47 -> 1.36 | 0.33 -> 1.17 | 1.20 -> 2.88 |
+1.10 -> 2.81 |
+| 49155 (odd) | `log_probs` | 0.54 -> 1.65 | 0.41 -> 1.30 | 0.85 -> 2.67
+| 0.53 -> 2.09 |
+| 65536 | `log_softmax` | 1.13 -> 1.41 | 1.00 -> 1.29 | 3.11 -> 3.69 |
+3.14 -> 3.91 |
+| 65536 | `softmax` | 1.17 -> 1.44 | 1.01 -> 1.27 | 3.14 -> 3.49 | 3.11
+-> 3.82 |
+| 65536 | `log_probs` | 1.74 -> 1.74 | 1.40 -> 1.40 | 2.51 -> 2.49 |
+1.92 -> 1.92 |
+| 100000 | `log_softmax` | 0.85 -> 1.29 | 0.73 -> 1.09 | 2.34 -> 2.67 |
+2.21 -> 2.53 |
+| 100000 | `softmax` | 0.86 -> 1.29 | 0.72 -> 1.10 | 2.30 -> 2.63 | 2.17
+-> 2.49 |
+| 100000 | `log_probs` | 1.32 -> 1.32 | 0.97 -> 0.97 | 2.09 -> 2.10 |
+1.37 -> 1.36 |
+| 262144 | `log_softmax` | 0.90 -> 1.30 | 0.79 -> 1.16 | 2.51 -> 2.91 |
+2.65 -> 2.88 |
+| 262144 | `softmax` | 0.91 -> 1.33 | 0.84 -> 1.27 | 2.50 -> 2.90 | 2.38
+-> 2.74 |
+| 262144 | `log_probs` | 0.91 -> 1.74 | 0.66 -> 1.51 | 2.28 -> 2.72 |
+1.58 -> 1.89 |
+| 262208 (2048 blocks) | `log_softmax` | 0.80 -> 1.36 | 0.68 -> 1.10 |
+2.17 -> 3.11 | 1.90 -> 2.97 |
+| 262208 (2048 blocks) | `softmax` | 0.81 -> 1.35 | 0.74 -> 1.17 | 2.16
+-> 3.20 | 1.98 -> 3.04 |
+| 262208 (2048 blocks) | `log_probs` | 0.67 -> 1.64 | 0.52 -> 1.35 |
+1.36 -> 2.03 | 0.84 -> 1.44 |
+
+Over 162 cells (these nine vocabularies x three entries x 256 / 1024 /
+4096 rows x fp32 / bf16):
+
+- fp32: geomean 1.13 -> 1.78; at 1024 rows 0.93 -> 1.46 (min 1.29), at
+4096 rows 0.75 -> 1.24 (min 0.97). Cells behind vLLM's kernel: 38 of 81
+-> 1 (100000 x 4096 `log_probs` at 0.97, a cell where main's pick is
+kept).
+- bf16: geomean 2.30 -> 3.26; cells behind: 6 of 81 -> 0.
+- Against main: fp32 geomean 1.58 (no cell slower, max 4.29); bf16
+geomean 1.43 (max 4.12; one cell slower beyond noise: 262144 `log_probs`
+at 256 rows, 49 -> 52 us, the same pick 1.20x faster at 1024 rows and
+1.40x at 4096).
+
+Rubin (SM107, 204 SMs), kernel time of the dispatched configurations
+before / after over the same 162 cells: geomean 1.35 (fp32, min 0.99)
+and 1.47 (bf16; one cell under 0.99: 262144 `log_probs` at 256 rows, 32
+-> 34 us). Padded fp32 151936 at 4096 rows: `log_softmax` 1144 -> 796
+us, `softmax` 1117 -> 887, `log_probs` 547 -> 426; odd 151643: 2029 ->
+1002 us (fp32 `log_softmax`), 1320 -> 222 (bf16 `log_probs`).
+
+Compile time of the dispatched kernels (device-free, sm_100a, 27
+kernels: nine (vocabulary, dtype) cells x three entries, fresh
+workspace): 38.2 s on main, 35.3 s on this branch; the slowest kernel
+4.4 s -> 3.0 s.
+
+## 🔍 Related Issues
+
+<!-- Link any related issues here -->
+
+vllm-project/vllm#70929 (the B200 timing that found the gap). Follows
+#9695 (the host-overhead PR of these kernels).
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [ ] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [ ] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/...`
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+<!-- Optional: anything you'd like reviewers to focus on, concerns, etc.
+-->
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Performance**
+* Improved sampling performance for long rows and selected hardware
+configurations.
+  * Optimized processing across varied row alignments and sizes.
+* Improved handling of workloads where only some processing units have
+useful work.
+* **Bug Fixes**
+* Strengthened correctness across sampling configurations, including
+large and irregular vocabulary sizes.
+* Improved reliability for mixed-width inputs, small workloads, and
+varied data views.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+
+### [c3b288b](https://github.com/flashinfer-ai/flashinfer/commit/c3b288bbb6eae9bab749de53553d4a1a9a306701)
+
+- **作者**: BrianXDong
+- **时间**: 2026-12-02T22:01:07Z
+- **提交信息**: Add MVP guardword checks for NVIDIA contributors (#9342)
+
+## 📌 Description
+
+NVIDIA contributors sometimes work with names and details that must not
+be published, and the existing guard for this was an opt-in hook that
+few people installed. This PR makes the check automatic for NVIDIA
+contributors and leaves everyone else unaffected.
+
+
+- **`scripts/guardword_hooks.py`** recognizes NVIDIA contributors and
+sets up two checks that use NVIDIA's guardword scanner. The scanner is
+cloned separately, and its location is not stored in this repository.
+- **Push check:** a git pre-push hook that scans what a push to GitHub
+publishes (new commits and their messages, branch and tag names, tag
+messages). It runs on every branch, and keeps running any pre-push hook
+it replaced. Pushes to other remotes are not scanned.
+- **Commit check:** a new `guardwords` hook in `.pre-commit-config.yaml`
+that scans staged changes next to the formatters.
+- **Recognition:** the `flashinfer.internal` git setting, an
+`@nvidia.com` commit email, an existing scanner checkout or
+`FLASHINFER_SCAN_REPO_URL`, or (at most once a day) `gh` membership in
+the NVIDIA GitHub org. Opt out with `git config --global
+flashinfer.internal false`.
+- **Triggers:** `pip install -e .` (`build_backend.py`), `pytest`
+(`tests/conftest.py`) and the commit check install the push check. They
+do nothing for other contributors, in CI, or outside a git checkout.
+- **Docs:** a "Guardword Hooks (NVIDIA Contributors)" section in
+`CONTRIBUTING.md`; instructions for coding agents in `CLAUDE.md` and the
+self-review skill.
+- **Environment:** the devcontainers keep the scanner checkout in a
+volume (`docker/Dockerfile.ci` creates the mount point), and
+`flashinfer/collect_env.py` redacts `FLASHINFER_SCAN_*` variables.
+- **CI:** the pre-commit workflow runs the new unit tests.
+
+## 🔍 Related Issues
+
+None.
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [x] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/...`
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+- **Other contributors see nothing.** Nothing is installed or printed.
+The only effect is a local `gh api` membership check, at most once a day
+per clone, for people logged in to `gh`.
+- **The scanner and its rules are not in this repository.**
+`scripts/tests/test_guardword_hooks.py` uses a stand-in, and runs in the
+pre-commit workflow rather than through `@flashinfer-bot`.
+- **The push check is a standalone pre-push hook, not a pre-commit
+framework stage,** because framework pre-push hooks see only one branch
+of a push. `CONTRIBUTING.md` explains this, and how the checks coexist
+with existing hooks and `pre-commit install`.
+- **Worth a close look:** how existing hooks are chained, and the
+recognition signals (false positives would install hooks for someone who
+is not an NVIDIA contributor).
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+- **New Features**
+- Added automatic scanner setup and commit/push checks for eligible
+NVIDIA contributors, with status and opt-out controls.
+- Added scanner setup guidance for development environments and
+contributor workflows.
+  - Added scanner checks to contributor workflows and CI validation.
+- **Bug Fixes**
+  - Environment reports now redact scanner-related settings.
+- **Tests**
+- Added automated coverage for scanner setup, contributor detection,
+hook behavior, and checks.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+### [7c37584](https://github.com/flashinfer-ai/flashinfer/commit/7c37584c6bcb833f2457d22e1859a88c362626ad)
+
+- **作者**: Adrian
+- **时间**: 2026-12-02T21:52:16Z
+- **提交信息**: test: fix scope transport fixture import (#10301)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+Pytest uses `--import-mode=importlib`, so `test_ai_scope_transport.py`
+cannot import its sibling fixture module by the top-level name
+`test_ai_test_scope`. Collection fails with `ModuleNotFoundError` before
+any tests run.
+
+The bare fixture import was introduced by #10020 (`e38b0b9ab`, merged
+December 2, 2026 at 01:49 UTC). The repository already used pytest's
+`--import-mode=importlib`; adding the sibling module as a top-level
+import caused this collection regression.
+
+Use the fixture module's package-qualified import. This is a one-line
+change; existing tests cover it.
+
+## 🔍 Related Issues
+
+Unblocks collection in #10245: [failed H100
+job](https://github.com/flashinfer-ai/flashinfer/actions/runs/46957502551/job/143736501330).
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [ ] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed. Existing tests
+exercise the import; no new tests are necessary.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: This is a test import fix; targeted validation is sufficient.
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust):
+`tests/infra/test_sharding/test_ai_scope_transport.py`
+
+Local validation:
+
+- Before the change, the affected file fails collection with
+`ModuleNotFoundError: No module named 'test_ai_test_scope'`.
+- After the change, `/usr/bin/python3 -m pytest --confcutdir=tests/infra
+-q tests/infra/test_sharding/test_ai_scope_transport.py` passes: **10
+tests and 15 subtests**. `--confcutdir` avoids the GPU conftest for
+these offline tests; the repository's `--import-mode=importlib` remains
+active.
+- Changed-file pre-commit checks passed.
+- Running this file together with `test_ai_test_scope.py` gives **43
+passed, 35 subtests passed, 1 failed**. The unrelated failure expects
+lowercase `flashinfer-bot` but receives `FlashInfer-bot` in
+`test_target_explanations_are_sanitized_but_commands_remain_copyable`.
+It also reproduces when run alone, and both its test and implementation
+are unchanged from upstream main.
+
+### 🧾 Test Coverage Requirements (self-report)
+
+<!-- What a CI lane needs, beyond the test targets, for those tests to
+exercise the changed
+code path instead of skipping it. Test targets themselves go in the line
+above (or, for
+experimental PRs, in the `experimental-tests` block below) — do not
+repeat them here.
+Answer after each colon; write "none" / "any" where nothing special is
+needed. -->
+
+- GPU architecture: none; offline CPU tests.
+- CUDA Toolkit: none for the offline command above.
+- Environment variables: none.
+- Optional packages that must be installed for the tests to run rather
+than skip:
+  none beyond pytest for the offline command above.
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+AI assistance was used to investigate and prepare this change.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Chores**
+  * Updated an internal test import to use the package-qualified path.
+  * No user-facing changes.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+### [77a7a05](https://github.com/flashinfer-ai/flashinfer/commit/77a7a05f7290e89ccc21d7603dd700c6bdb80947)
+
+- **作者**: Euynaheh
+- **时间**: 2026-12-02T20:15:13Z
+- **提交信息**: [SM120] Add NVFP4 CuteDSL MegaMoE backend (#4874)
+
+## Summary
+
+This PR adds an SM120 native NVFP4 × NVFP4 MegaMoE backend with BF16
+output.
+
+> Depends on #4632.
+
+The integration follows the MegaMoE backend structure introduced in
+#4632 and adds:
+
+- Native packed E2M1 weights and activations.
+- E4M3 per-block-16 scaling.
+- BF16 output with top-k reduction.
+- NVFP4 weight preprocessing and BF16 input quantization.
+- Symmetric workspace management.
+- Green Context CUDA Graph execution.
+- Input-dependent compile/graph buckets.
+- Single-rank and multi-rank EP execution.
+- Outer CUDA Graph replay support.
+- Dynamic and imbalanced routing support.
+- FlashInfer backend registration and public configuration API.
+
+The default heuristic is target for DSV4-flash and GLM5.3-flash. If used
+for other model architecture, recommend to do an additional heuristic
+tuning for better performance.
+
+## Correctness
+
+The following configurations have been validated on SM120:
+
+- Host API and configuration tests.
+- Single-rank JIT compilation and execution.
+- Single-rank eager execution and outer CUDA Graph replay.
+- Four-rank EP execution.
+- Imbalanced routing with `17/16/7/1` tokens per rank.
+- Repeated second-epoch execution using the same symmetric workspace.
+- Deterministic output across eager and graph replay.
+- No timeout, illegal memory access, or unfinished token-back operation.
+
+## Performance on RTX PRO 5000
+
+Latency includes top-k reduction and is reported using the maximum rank
+time.
+The shape of intermediate is gate+up. 
+
+### DSV4.1-flash
+
+Configuration:
+
+- `num_topk = 6`
+- `hidden = 5120`
+- `intermediate = 4608`
+- `num_total_experts = 384`
+- RTX Pro 5000 × 4, RTX Pro 5000 × 8, 2 x RTX Pro 5000 × 8
+
+
+tokens/rank | EP4（p50 µs） | EP8（p50 µs） | EP16（p50 µs）
+-- | -- | -- | --
+16 | 1231 | 978.3 | 664.7
+32 | 1517.1 | 1187.8 | 733.7
+64 | 1712.1 | 1248.8 | 771.7
+128 | 1737.4 | 1273.9 | 901.3
+256 | – | – | 1183.7
+512 | 1988.1 | 1926.1 | –
+1024 | 2538.5 | 3231.7 | –
+2048 | 4140.5 | 5708.9 | –
+4096 | 7657.7 | 11025.7 | –
+8192 | 15188.2 | 17504.8 | –
+12288 | 22488.5 | 25368.2 | –
+16384 | 30053.7 | 33110.3 | –
+20480 | 37507.9 | 41282.6 | –
+24576 | 44905.6 | 49361.8 | –
+
+
+## Test Plan
+
+- [x] Host-side configuration and layout tests
+- [x] Single-rank JIT and execution
+- [x] Single-rank CUDA Graph replay
+- [x] Four-rank EP execution
+- [x] Imbalanced token distribution
+- [x] Repeated second-epoch execution
+- [x] Eight-rank execution
+- [x] Cross-NUMA IBGDA/hybrid transport validation
+- [x] Cross-node execution
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+## Summary by CodeRabbit
+
+- **New Features**
+- Added SM120 (Blackwell) MoE support for MXFP8, MXFP4×MXFP8, and
+NVFP4×NVFP4 workloads.
+- Added input staging, quantization, weight preprocessing, top-k
+reduction, workspace management, and CUDA Graph replay support.
+- Added single-rank and multi-rank execution with topology-aware
+distributed setup.
+- Added optional caller-provided output buffers and staged-input
+execution.
+- **Documentation**
+  - Added runbooks and usage documentation for the new SM120 backends.
+- **Tests**
+- Added extensive host, CUDA Graph, single-rank, and distributed
+integration coverage.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: Md Anik <mhoqueanik@s4124-0010.ipp1a1.colossus.nvidia.com>
+Co-authored-by: Claude Fable 5 <noreply@anthropic.com>
+Co-authored-by: Md Saidul Hoque Anik <mhoqueanik@nvidia.com>
+Co-authored-by: hanyueh <hanyueh@R6KD-CX8aaS-GPU-09.cm.cluster>
+Co-authored-by: Hanyue Hu <hanyueh@nvidia.com>
+
+### [7a08dc5](https://github.com/flashinfer-ai/flashinfer/commit/7a08dc527b0e2e21bc17e30a3a0c71d1efd8520d)
+
+- **作者**: Devanshi Jain
+- **时间**: 2026-12-02T20:00:49Z
+- **提交信息**: fix(batch_invariant): unroll the inner_steps() loop at trace time under CuTe DSL 4.9 (#10279)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+### Motivation
+
+`nvidia-cutlass-dsl` 4.9.0 reached PyPI on 2026-12-02, and a fresh
+install of main or 0.7.6 (`>=4.8.0`) picks it up.
+Under 4.9.0 the batch-invariant GEMM and MoE kernels fail to compile on
+their first call: `PHASE_DYNAMIC_TO_STATIC_BOOL` at `canon.py:576`
+(#10278).
+CI pins `==4.8.0`, so it does not see the failure.
+
+- Cause: the mainloops run `for j in lowering.inner_steps()`, which
+returned `range(self.inner)`.
+- 4.8.0 chose the loop kind from the source text (only a literal
+`range(...)` call becomes a GPU-side loop); 4.9.0 chooses it from the
+value (any `range` object), so `j` turns into a runtime value and `if j
+> 0` (`BlockedFold.accumulate`) fails.
+
+### Modifications
+
+- `BlockedFold.inner_steps()` returns `tuple(range(self.inner))`: the
+same steps, unrolled while tracing under both versions.
+- A device-free test checks that the mainloop lowerings' steps are not a
+`range`.
+
+### Results (1x B200, main 7e4fb7f35)
+
+| test files | DSL 4.8.0, main | DSL 4.9.0, main | DSL 4.9.0, main + the
+`canon.py` change |
+|---|---|---|---|
+| 6 batch-invariant GEMM | 324 passed, 8 skipped | 218 failed, 106
+passed, 8 skipped | 324 passed, 8 skipped |
+| 5 batch-invariant MoE | 662 passed | 414 failed, 248 passed | 662
+passed |
+| seeded `mm_bf16_batch_invariant`, 64x256 @ 256x128, output | sha256
+`0a95e1178d3db3e4…` | compile error | `0a95e1178d3db3e4…` |
+
+Every failure on 4.9.0 main is the same error at `canon.py:576`. The new
+test fails on main and passes with this PR under 4.8.0 and 4.9.0.
+
+<details><summary>Mechanism, alternatives, commands</summary>
+
+- 4.8.0 `base_dsl/ast_preprocessor.py` `_get_range_kind`: a `for` whose
+iterable is not a `range` / `range_dynamic` / `range_constexpr` call
+stays a Python loop. 4.9.0 `_transform_runtime_dispatched_for` decides
+at trace time: `ast_helpers.is_dynamic_range(value)` (`isinstance(value,
+range)`) picks the staged loop, and a tuple picks the Python loop.
+- Why a tuple and not `cutlass.range_constexpr(lowering.inner)` at the
+three call sites (`gemm/batch_invariant/blocks/mainloop.py`,
+`blocks/blockscaled.py`, `fused_moe/batch_invariant/blocks/swap.py`),
+the form the attention kernels use
+(`attention/batch_invariant/blocks/mma.py:58`): both unroll under 4.8.0
+and 4.9.0. The tuple changes one line and keeps `inner_steps()` the
+single definition of the issue order that `BlockedFold.trace` replays.
+- Why not pin `<4.9`: #7134 chose `>=4.8.0` to allow later releases,
+#6417 (merged) fixed a 4.9 break in code, and #9647 / #10096 port
+prims-ts kernels to 4.9 while keeping 4.8; neither of the last two
+touches the batch-invariant code.
+- Setup: two venvs over the system torch 2.12.0+cu132; `pip install -r
+requirements.txt` resolved 4.9.0, the second venv added
+`nvidia-cutlass-dsl==4.8.0`. One pytest process per file, `pytest -q -p
+no:cacheprovider <file>`.
+- At this PR's head: `tests/gemm/test_batch_invariant_mm_bf16.py` 69
+passed under 4.8.0 and under 4.9.0 (main's 68 plus the new test).
+- Not run: SM103 / SM107, attention, GDN, KDA, sampling batch-invariant
+suites.
+
+</details>
+
+## 🔍 Related Issues
+
+Fixes #10278. Related: #9647, #10096 (CuTe DSL 4.9 compatibility for
+prims-ts kernels).
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [x] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed.
+- [x] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/gemm/test_batch_invariant_mm_bf16.py
+tests/gemm/test_batch_invariant_mm_mxfp8.py
+tests/moe/test_unified_moe_batch_invariant_fp8.py`
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+- CI runs 4.8.0, where main already passes, so CI shows that nothing
+regresses on 4.8.0 but cannot show the 4.9.0 fix; the 4.9.0 numbers
+above come from the B200 run.
+- AI-assisted.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+* Improved consistency in matrix multiplication block-step handling
+across bf16, e4m3, mxfp8, nvfp4, and mxfp4w8a formats, supporting more
+reliable processing across these data types.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+### [58d5856](https://github.com/flashinfer-ai/flashinfer/commit/58d5856446e9aa38f8550fe592ad13af3a8bc14c)
+
+- **作者**: FlashInfer Bot
+- **时间**: 2026-12-02T19:47:39Z
+- **提交信息**: Update Docker CI tags to 20261202-ae302c64 (#10012)
+
+This PR updates the Docker CI image tags to the latest version:
+`20261202-ae302c64`
+
+The image list is generated from `ci/cuda-versions.json`.
+
+Auto-generated by [release-ci-docker
+workflow](https://github.com/flashinfer-ai/flashinfer/actions/runs/46796443266)
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Chores**
+* Updated the build configuration for CUDA 12.9, 13.0, and 13.4 to use
+newer image versions. This refresh applies to automated build and
+validation workflows; it does not change app features or user-facing
+behavior. No other user-visible changes are included in this update.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+Co-authored-by: righthandabacus <12358258+righthandabacus@users.noreply.github.com>
+
+### [c89cf13](https://github.com/flashinfer-ai/flashinfer/commit/c89cf13dd067b2022abef5144942b355ee98c0de)
+
+- **作者**: Artem Perevedentsev
+- **时间**: 2026-12-02T18:37:44Z
+- **提交信息**: fix(aot): prebuild the tinygemm, cutlass, cublaslt kernels into flashinfer-jit-cache (#9258)
+
+During inference time I noticed that tinygemm, cutlass, cublaslt kernels
+was compiled using nvcc even though I had already installed
+flashinfer-jit-cache package. This PR adds these kernels to be compiled
+and included in flashinfer-jit-cache.
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Added prebuilt BF16 GEMM support for SM100, SM103, and SM107 GPUs.
+* Expanded TinyGEMM2 prebuilt support across SM90 through SM121,
+including SM100-family variants for supported architectures and CUDA
+versions.
+  * Selected modules remain available when MoE generation is disabled.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Signed-off-by: Artem Perevedentsev <aperevedents@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [bd4e066](https://github.com/flashinfer-ai/flashinfer/commit/bd4e0669e2177b7c4a90c5d6e642f9dc91a9cb1c)
+
+- **作者**: Netanel Haber
+- **时间**: 2026-12-02T18:34:37Z
+- **提交信息**: feat(sdsa): FP8 keys and queries in the SDSA indexer (#10234)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+The SDSA indexer's scorer, threshold select and key sample
+(`indexer_scores`, `indexer_threshold_select`, `gather_key_sample`) take
+FP8 (`float8_e4m3fn`) keys and queries on SM10x, as well as BF16 and
+NVFP4.
+
+- FP8 keys and queries have no scales. A score is the dot product of the
+stored values, accumulated in FP32. A caller that quantized them with
+per-tensor or per-row scales multiplies the scores by those scales;
+SDSA's selection does not need to, because it only ranks the keys of
+each query row.
+- The scorer uses the FP8 tensor-core MMA (K = 32): four per 128-value
+key, against two for NVFP4 and eight for BF16.
+- `SELECT_TILES_PER_CTA` is lowered from 128 to 96 so two FP8 `select`
+CTAs per SM fit two key stages instead of one, reducing FP8
+`indexer_threshold_select` time by 4.8–6.4% at 64K–512K context on GB200
+(NVFP4 within ±0.4%, BF16 within −0.3% to +0.9%).
+- Off SM10x, the Triton scorer still takes only BF16 and rejects
+non-None query or key scales.
+- The design doc lists the FP8 formats and their tests. The SDSA trace
+templates, and the trace files regenerated from them, say "BF16, FP8 or
+NVFP4".
+- `test_indexer_threshold_select_matches_reference_and_replay` trims its
+Cartesian product (54 → 8 covering cases across BF16, FP8, and NVFP4) to
+keep `tests/sdsa/test_indexer.py` fast (~73 s vs ~166 s) while keeping
+every shape, repair mode, and `top_k` covered.
+
+## 🔍 Related Issues
+
+vllm-project/vllm#71065 uses this for the FP8 indexer of vLLM's Nemotron
+Shortcut model.
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [ ] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed.
+- [x] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/sdsa/test_indexer.py
+tests/trace/test_fi_trace_template_consistency.py
+tests/trace/test_template_registry.py tests/trace/test_template_init.py`
+
+Tested on GB200 (SM100), on this PR's tree:
+
+```
+pytest tests/sdsa/test_indexer.py
+73 passed, 83 warnings in 72.99s (0:01:12)
+```
+
+The new FP8 cases cover decode scores for 1, 3 and 8 rows; threshold
+select for `top_k` 64, 512 and 2048, with and without repair, with zero
+and NaN query rows; and key sampling. Their values are exact in E4M3 and
+in FP32, so the scores match an FP64 reference bit for bit. Redundant
+Cartesian cases in
+`test_indexer_threshold_select_matches_reference_and_replay` were
+trimmed to a covering set across BF16, FP8, and NVFP4.
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+## Reviewer Notes
+
+- `PagedScorer` now takes the key format ("bf16", "fp8" or "nvfp4") in
+place of an NVFP4 flag.
+- The error for mismatched queries and keys now names FP8. A test
+matched the old text.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---------
+
+Signed-off-by: Netanel Haber <nhaber@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [7e861ff](https://github.com/flashinfer-ai/flashinfer/commit/7e861fffada0d6feb2c59331daaddd957176fdfc)
+
+- **作者**: Alex Yang
+- **时间**: 2026-12-02T18:15:09Z
+- **提交信息**: Add testing coverage requirement section to PR template (#10269)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+Adds a **Test Coverage Requirements (self-report)** subsection to the PR
+template, under
+`🧪 Tests`. Authors state what a CI lane needs for the PR's tests to
+exercise the changed
+code path instead of skipping it: GPU architecture, CUDA Toolkit,
+environment variables,
+and optional packages.
+
+Why: tests skip when the lane lacks a requirement (wrong SM, older
+toolkit, missing optional
+package, unset opt-in variable), so a green run does not by itself show
+the change was
+covered. Today that information is only discoverable by reading the
+tests. Declaring it in
+the PR lets reviewers and CI tooling pick a lane that covers the change.
+
+Test targets stay where they already are (the "Suggested CI test
+targets" line, or the
+`experimental-tests` block for experimental PRs); the new subsection
+does not repeat them.
+
+Also mentions the subsection in `CONTRIBUTING.md` (PR guidelines) and
+`docs/code_review_guidance_human.md` (Triggering CI).
+
+## 🔍 Related Issues
+
+None.
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [x] I have installed the hooks with `pre-commit install`.
+- [x] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [ ] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): none — docs/template-only change
+
+### 🧾 Test Coverage Requirements (self-report)
+
+<!-- What a CI lane needs, beyond the test targets, for those tests to
+exercise the changed
+code path instead of skipping it. Test targets themselves go in the line
+above (or, for
+experimental PRs, in the `experimental-tests` block below) — do not
+repeat them here.
+Answer after each colon; write "none" / "any" where nothing special is
+needed. -->
+
+- GPU architecture: any
+- CUDA Toolkit: any
+- Environment variables: none
+- Optional packages that must be installed for the tests to run rather
+than skip:
+  none
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+- Nothing in this repository parses the PR body by heading. The only
+body parser is
+`scripts/infra/pr_checks/experimental_test_scope.py`, which matches the
+`experimental-tests` fence; it gives the same result on the template
+before and after
+  this change.
+- The GPU architecture line was added in response to bot review; the
+other three lines are
+  the original questions, reworded as fill-in prompts.
+
+AI-assisted.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Documentation**
+* Added guidance for specifying the GPU architecture, CUDA Toolkit
+version, environment variables, and optional packages needed to run
+tests.
+* Clarified that reviewers should verify test runs meet those
+requirements before counting them as coverage.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 ### [815a29e](https://github.com/flashinfer-ai/flashinfer/commit/815a29ec503548343ce7c3223e5fa129a9efe2fd)
 
@@ -4302,15 +5666,47 @@ pull request.
 - **描述**: A unified inference and post-training framework for accelerated video generation.
 - **语言**: Python
 - **星标数**: 4868
-- **最后更新**: 2026-12-02T16:49:04Z
+- **最后更新**: 2026-12-03T00:58:37Z
 
 ## 提交统计
 
-- **昨日提交总数**: 0
+- **昨日提交总数**: 1
+- **提交者数量**: 1
+- **主要提交者**: William Lin
 
 ## AI分析总结
 
-昨日无提交
+## 提交分析总结
+
+### 1. 主要更新类型
+**重构（Refactor）**——将 `fastvideo.eval` 模块抽取为独立的 `fastvideo-eval` 仓库，属于模块解耦与仓库拆分。
+
+### 2. 关键变更点及与项目方向的关系
+- **模块拆分**：将评估（evaluation）相关代码从 FastVideo 主仓库中剥离，形成独立的 `fastvideo-eval` 仓库。这与 README 中提到的生态布局（Dreamverse Harness、Uniserve 等独立项目）保持一致。
+- **职责聚焦**：主仓库更专注于视频生成核心能力（推理、训练、蒸馏等），评估功能作为独立组件维护，降低了主仓库的复杂度。
+- **与生态链接方式的呼应**：README 中已展示多个并行子项目（Uniserve、Dreamverse Harness），此次拆分延续了"核心引擎 + 专用工具"的微服务化/模块化策略。
+
+### 3. 对项目的影响和潜在意义
+- **主仓库更轻量**：用户只需安装 FastVideo 核心功能，无需携带评估代码，减小依赖和维护负担。
+- **独立演进能力**：`fastvideo-eval` 可以独立发版、独立迭代，评估指标和 benchmark 更新不必等待主仓库发布周期。
+- **降低协作门槛**：贡献评估相关代码的开发者可以在独立仓库中工作，减少与核心开发的冲突。
+- **潜在兼容性风险**：主仓库中原本依赖 `fastvideo.eval` 的示例、文档或 CI 流程可能需要迁移调整。
+
+### 4. 值得关注的技术点
+- **Python 包拆分策略**：如何在 `pyproject.toml`/`setup.py` 中处理模块删除后的依赖声明，是否需要在主包中提供可选依赖或兼容 shim。
+- **命名规范**：新仓库采用连字符命名 `fastvideo-eval`，需关注其 Python 导入名（可能是 `fastvideo_eval`）与主包 `fastvideo` 的命名空间冲突问题。
+- **CI/CD 与文档链接**：README、文档站（haoailab.com/FastVideo）中的评估相关链接是否同步更新。
+
+### 5. 对项目发展的整体影响
+结合 README 所示的项目定位——FastVideo 作为 hao-ai-lab 的高速视频生成开源框架——此次拆分体现了项目从"单体大仓库"向"模块化开源生态"演进的战略方向。通过将评估能力独立出去，主仓库可以更敏捷地聚焦于核心性能优化和新模型支持，同时为社区提供更清晰的贡献路径。这种拆分也与已有的 Uniserve（服务化）和 Dreamverse Harness（工具链）形成了互补，逐步构建起完整的视频生成工具链矩阵。建议关注后续是否会有更多模块（如训练、蒸馏）被拆分，以验证这一架构演进方向的一致性。
+
+## 详细提交记录
+
+### [da7e573](https://github.com/hao-ai-lab/FastVideo/commit/da7e57344e8f2edc9f112c7c74ea7c89a3f674ec)
+
+- **作者**: William Lin
+- **时间**: 2026-12-02T19:08:27Z
+- **提交信息**: [refactor] Extract fastvideo.eval into standalone fastvideo-eval repository (#2133)
 
 ---
 
@@ -4326,7 +5722,7 @@ pull request.
 - **描述**: 🤗 Diffusers: State-of-the-art diffusion models for image, video, and audio generation in PyTorch.
 - **语言**: Python
 - **星标数**: 34998
-- **最后更新**: 2026-12-02T15:22:26Z
+- **最后更新**: 2026-12-03T00:07:44Z
 
 ## 提交统计
 
@@ -4373,8 +5769,8 @@ pull request.
 
 - **描述**: Enjoy the magic of Diffusion models!
 - **语言**: Python
-- **星标数**: 13460
-- **最后更新**: 2026-12-02T14:49:59Z
+- **星标数**: 13461
+- **最后更新**: 2026-12-02T20:21:13Z
 
 ## 提交统计
 
@@ -4397,46 +5793,157 @@ pull request.
 
 - **描述**: SGLang is a high-performance serving framework for large language models and multimodal models.
 - **语言**: Python
-- **星标数**: 39302
-- **最后更新**: 2026-12-02T17:20:18Z
+- **星标数**: 39311
+- **最后更新**: 2026-12-03T01:18:11Z
 
 ## 提交统计
 
-- **昨日提交总数**: 111
-- **提交者数量**: 68
-- **主要提交者**: DarkSharpness, Jimmy Shong, Aagam Sachin Bothara
+- **昨日提交总数**: 125
+- **提交者数量**: 74
+- **主要提交者**: Xiaoyu Zhang, Zaili Wang, Yu-Yun Chang
 
 ## AI分析总结
 
-# SGLang 昨日提交分析（111 条）
+# SGLang 昨日提交合并分析
 
-## 1. 主要更新类型
-- **性能优化（约 35 条）**：AMD（gfx950/gfx1250）、NVIDIA、NPU、XPU 多平台内核与调度优化占主导。
-- **Bug 修复（约 40 条）**：覆盖扩散模型、多模态、量化、缓存、采样、tokenizer 等模块。
-- **功能新增（约 20 条）**：新模型支持、新 API、新硬件后端特性。
-- **CI/文档/重构（约 16 条）**：轮子构建矩阵统一、采样逻辑重构、JIT 特化重构。
+昨日仓库共 125 个提交，覆盖性能优化、Bug 修复、功能新增与 CI/文档四类更新，整体呈现高频迭代态势。
 
-## 2. 关键变更点
-- **多硬件生态全面推进**：AMD 侧 DSA/DCP indexer 行切分、deepseek-v4.1 SWA 加速、FP4 indexer 去 CPU 回读、DS/GLM/Kimi 注意力内核优化；NPU 侧 HiCache L2 卸载、共享专家融合、测试规范化；Intel/XPU 侧 FP8 MoE、XPU graph、DiffusionGemma；另有 MUSA 容器升级与 Ascend 支持。
-- **分布式与显存管理**：Mooncake KV 分片与外部链接器（#53588）、跨 rank 前缀恢复、PD 分离下 PP 一致性修复、hicache cgroup 修复。
-- **推理引擎核心**：cache-free prefill（#53168）、DFLASH 稀疏验证与 top-k all-gather、cuda-graph prefill replay、constrained decoding 加速、custom-ar-v2 在 CUDA graph capture 期间构建通信子。
-- **新模型与多模态**：Kimi-K3/K3.1、Gemma 4（视频帧时间戳、视觉特征校验）、Step5 解析器、FLUX.2/3、MAGI、pi05、Qwen-Image 流式 DiT 等扩散后端修复调优。
-- **API 兼容**：新增 Cohere 兼容 `/v2/embed` 接口；Marlin FP8 MoE W8A16 扩大可服务模型范围。
-- **构建发布**：统一 cu134 + torch 2.15.0 轮子矩阵（sgl-fa3、deep-ep、sglang-kernel 等）。
+## 主要更新与关键变更
 
-## 3. 对项目发展的影响
-SGLang 正从"单一 GPU 加速"走向**异构硬件全覆盖 + 多模态/扩散模型 + 企业级确定性**的综合推理平台。AMD/NPU/XPU 三线并进持续缩小与 NVIDIA 基线的差距；Mooncake 与 mem_cache 分片补齐 disaggregation 生态，支撑大规模集群生产部署；禁用 mixed chunked prefill、cap ROCm grid、FlashInfer batch-invariant GEMM 等强化确定性推理这一企业级需求。整体提交中修复与优化远多于全新功能，表明项目进入成熟度深耕期，为 torch 2.15.0 与新一代硬件（gfx950/RTX PRO 6000）的正式支持奠定基础。
+- **PD 分离与分布式 KV 传输**：多条提交优化 KV 传输调度与分片，Mooncake 外部链接器支持 KV 分片与 prefill context parallel，强化高吞吐分布式能力。
+- **投机解码与调度**：重构采样屏障绑定、支持自定义 logit 处理器的 overlap 调度、DFLASH/MTP verify 多次优化，持续压低延迟。
+- **多硬件生态扩张**：AMD/ROCm 约 15 条（Triton 3.9 兼容、gfx950/gfx1250 内核调优、DSA 行切分、SWA 回放、FP4 indexer）；Intel XPU（FP8 MoE、DiffusionGemma）；Ascend NPU（INT8/FP8 KPool、专家融合跨 A2A 后端、HiCache L2 host offload、教程文档）；NVIDIA SM120 MXFP8；摩尔线程 MUSA。
+- **外存与缓存层级**：prefix cache 跳过重写、hicache cgroup 回退、AMD HiCache MLA 传输、HND KV 布局进入 MHA 写入器与 HiCache、weight_cache 守护进程修复。
+- **量化推理**：Marlin W8A16 服务 FP8 MoE experts、FP8 量化原生 PyTorch 默认值、JIT 分组量化移植 ROCm。
+- **新模型与 API**：Kimi-K3、Gemma4、Step5、Cohere 兼容 /v2/embed、logprobs 原生支持。
+- **多模态与扩散模型**：Pixtral 注意力修复、FLUX.3 LoRA、pi05、MAGI checkpoint 校验；NVENC 硬编码扩展至 Wan2.1、LTX-2、SANA-WM、MiniMax-H3。
+- **结构化输出与热路径**：避免 constrained decoding 回滚拷贝、CPU grammar mask 加速、logits scale=1.0 短路、megakernel 绑定验证 lm_head。
+- **构建与稳定性**：cu134/torch 2.15.0 轮子构建、scheduler crash 修复、rust-server 多项修复（特殊 token、custom_params、flat prompt logprobs）。
 
-## 4. 值得关注的技术点
-- **AI 辅助协作常态化**：多条提交由 Claude Opus 5.5、Cursor、Kimi 等 Co-authored 署名，AI 已深度参与主流开源项目的核心内核开发流程。
-- **Triton 3.9 兼容性修复**（shared_memory_descriptor.reinterpret、scale 列偏移）提示 Triton 升级存在破坏性变更。
-- **JIT 模块特化迁移至 TensorMatcher**（#50828）是一次深度重构，减少重复量化代码。
-- **routing DCP prefill 按 wire bytes 分流**：以通信量而非 token 数做负载均衡，思路巧妙。
-- **trtllm 滑窗层跳过 seq-len 切分、logit scale 跳过**等细粒度热路径优化，累积效应显著。
+## 技术关注点
 
-这些提交共同推进了 SGLang 在跨硬件性能、分布式可靠性与多模态覆盖三条主线上的进展，在保持高速迭代的同时兼顾了兼容性与工程质量，有助于其在竞争激烈的推理框架赛道巩固领先地位。
+- **custom-ar-v2 在 CUDA graph capture 期间构建通信器**：CUDA Graph 与 NCCL 初始化时序的经典问题。
+- **GDN verify snapshots 在 AMD monokernel 下的保留**：图解码与硬件内核耦合的典型难点。
+- **跨 A2A 后端的专家融合**：需保证不同 All-to-All 实现下语义一致。
+- **HND KV 布局适配**：与 NHD 访存局部性差异显著，写入器与缓存层需分别适配，收益依赖 kernel 配合。
+- **deterministic 下禁用 mixed chunked prefill**：性能与确定性的权衡。
+- **Dynamo KV 事件保留调用方命名空间**：torch.compile 缓存隔离的重要修复。
+
+## 项目影响
+
+这批提交体现了四条主线：**性能压榨**（投机解码、调度与内核微优化）直接降低 TTFT、提升吞吐，巩固性能领先地位；**硬件多元化**（AMD/Intel/NPU/NVIDIA/MUSA 五线并进）使项目走向通用推理框架；**缓存层级精细化**（Mooncake/HiCache/HND 布局）支撑更长上下文与更大规模部署；**生态兼容扩展**（新模型、embedding API、扩散视频加速）推动其向全栈推理服务平台演进。同时，确定性修复与采样 verify 重构提升了结果可复现性，稳定性修复增强了生产可靠性；NPU 功能与文档同步落地降低了新硬件用户门槛。整体上，SGLang 正稳步迈向跨硬件、跨模态的统一快速推理底座，但维护复杂度也随之上升，值得社区持续关注。
 
 ## 详细提交记录
+
+### [daba845](https://github.com/sgl-project/sglang/commit/daba845f5eafc87cba42ed19957e35476af5a5d8)
+
+- **作者**: Yuwei An
+- **时间**: 2026-12-02T23:54:22Z
+- **提交信息**: [Feat] kernel_plugins: K3.1 verify lm_head through the megakernel binding (#53970)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: kpham-sgl <khoa.pham@radixark.ai>
+
+### [3e4108b](https://github.com/sgl-project/sglang/commit/3e4108b5061f0643fbba27d43497a61982b44e42)
+
+- **作者**: Brendan Duke
+- **时间**: 2026-12-02T23:42:46Z
+- **提交信息**: [Perf] constrained: Avoid rollback copies and traversal GC cycles (#53920)
+
+### [61c683e](https://github.com/sgl-project/sglang/commit/61c683ec38bb4ccc0d8ebf13feb988cb6cfe6346)
+
+- **作者**: mmdbhs
+- **时间**: 2026-12-02T23:30:53Z
+- **提交信息**: [Fix] encoder: Prevent scheduler crash on Encoder failure (#47243)
+
+Co-authored-by: Zheng Wengang <zwg0606@gmail.com>
+
+### [f1a88c2](https://github.com/sgl-project/sglang/commit/f1a88c20f66676258ff728c0163136cce6e183da)
+
+- **作者**: Moersity
+- **时间**: 2026-12-02T23:28:22Z
+- **提交信息**: [Fix] encoder: Drain blocking transfers during event-loop shutdown (#51776)
+
+Signed-off-by: Moersity <17212638+Moersity@users.noreply.github.com>
+Co-authored-by: Zheng Wengang <zwg0606@gmail.com>
+
+### [114e74f](https://github.com/sgl-project/sglang/commit/114e74f74cd8df3c4e6547f74fca93b356a7bec9)
+
+- **作者**: BanszNeo
+- **时间**: 2026-12-02T23:23:02Z
+- **提交信息**: [Fix] pixtral: Keep images in one vision batch from attending to each other (#53127)
+
+### [17c88d2](https://github.com/sgl-project/sglang/commit/17c88d2f868c0e2304b52610815c36401191dce5)
+
+- **作者**: em-dreyer
+- **时间**: 2026-12-02T22:41:24Z
+- **提交信息**: [CI] sgl-deep-gemm: Build and publish only cu134 wheels against torch 2.15.0 (#50381)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Baizhou Zhang <sobereddiezhang@gmail.com>
+
+### [e47df14](https://github.com/sgl-project/sglang/commit/e47df1444c352a747f2d263fbe52dbbbd639228c)
+
+- **作者**: Archer
+- **时间**: 2026-12-02T21:51:50Z
+- **提交信息**: [Fix] multimodal: Restrict local media reads with a path allowlist (#45558)
+
+Signed-off-by: Archer <42709353+hsthanb4@users.noreply.github.com>
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+
+### [ccb96bc](https://github.com/sgl-project/sglang/commit/ccb96bced09a65ef1668f9b6daaf78997322c23f)
+
+- **作者**: metamergebot
+- **时间**: 2026-12-02T21:48:04Z
+- **提交信息**: [Perf] [PD] decode: keep tiny per-step H2D copies off the copy engine during host-receive load back (#54415)
+
+Co-authored-by: ZYHowell <ZYHowell@users.noreply.github.com>
+
+### [229769d](https://github.com/sgl-project/sglang/commit/229769d248656d854635ea44c7199a7fafa72817)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-02T21:10:25Z
+- **提交信息**: [Refactor] speculative: Bind the sampling barrier on the target worker once (#54800)
+
+### [fc8b871](https://github.com/sgl-project/sglang/commit/fc8b871f9dcc4afab08b7aa9eabd03c2a636530a)
+
+- **作者**: Yu-Yun Chang
+- **时间**: 2026-12-02T20:38:36Z
+- **提交信息**: [Fix] [AMD] distributed: Reuse TP communicators for full-width DCP (#51894)
+
+Co-authored-by: Kevin Mi <mikevin920@yahoo.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Kevin Mi <45493463+kevin-mii@users.noreply.github.com>
+
+### [36bc829](https://github.com/sgl-project/sglang/commit/36bc82974d9e0352b4165930c887fc266dbccdf4)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-02T20:33:11Z
+- **提交信息**: [Perf] pd: Queue a parked request's last KV send when decode's transfer info arrives (#54294)
+
+### [7d8943d](https://github.com/sgl-project/sglang/commit/7d8943def822f1e714cb74f37baa22449ce0ed01)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-02T20:19:13Z
+- **提交信息**: [Perf] speculative: Keep overlap scheduling for custom logit processors at verify (#52497)
+
+### [1cc128b](https://github.com/sgl-project/sglang/commit/1cc128b59b810b087646adb61402af748927200e)
+
+- **作者**: metamergebot
+- **时间**: 2026-12-02T18:46:12Z
+- **提交信息**: [Perf] mem_cache: Skip the prefix rewrite for requests that already hold their req_to_token row (#54515)
+
+Co-authored-by: metamergebot <metamergebot@users.noreply.github.com>
+
+### [83fd94e](https://github.com/sgl-project/sglang/commit/83fd94e404e9ef982cb365eabf39746da8608fcf)
+
+- **作者**: Weiliang Liu
+- **时间**: 2026-12-02T17:57:09Z
+- **提交信息**: [Perf] scheduler: Send the last decode output before the prefix-cache insert (#50051)
+
+Co-authored-by: weireweire <20922698+weireweire@users.noreply.github.com>
+Co-authored-by: Po-Han Huang <pohanh@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 ### [3a43cd6](https://github.com/sgl-project/sglang/commit/3a43cd6de18a72a6a46bd8672e817c2983fef52c)
 
@@ -5342,36 +6849,38 @@ Co-authored-by: Mick <mickjagger19@icloud.com>
 
 ## AI分析总结
 
-# vipshop/cache-dit 昨日提交分析
+## 昨日提交分析总结（vipshop/cache-dit）
 
-## 1. 主要更新类型
+### 1. 主要更新类型
 
-以**功能新增**和**性能优化**为核心，辅以**文档更新**与**CLI/配置重构**。提交大致分为四块：量化检查点工作流（转换/加载全链路）、分布式张量并行（TP）的权重分片与预烘焙、CLI 量化配置别名与参数标准化，以及密集的 README/文档打磨。
+- **功能新增（核心）**：量化检查点的序列化转换与自包含工作流、TP（张量并行）布局在转换期固化、量化配置便捷别名
+- **性能优化**：CPU权重分片（TP放置前）、量化检查点预分片加载
+- **文档更新**：大量文档调整（CLI统一用 `--xxx-config`、量化对比图、工作流示例等）
+- **Bug修复/加固**：量化别名解析加固、SVDQ后端校验、sm120内核floor匹配
 
-## 2. 关键变更点及与项目方向的关系
+### 2. 关键变更点与项目方向的关系
 
-- **量化检查点自包含化与序列化工作流**：新增"转换 → 服务 → 调用"的完整量化管线转换与重载流程，检查点变为自包含（完整模型树复制、磁盘预检、字节校验、清单仅限 cache_dit_quant 并本地绑定模块组件）。这直接服务于 README 中"Quantization"这一核心卖点，让量化产物可移植、可复现。
-- **TP 布局在转换期烘焙进检查点**：转换时固化张量并行布局，加载只需恢复各 rank 切片，避免"致密化 + 重量化"的开销。启动时间从 ~229s 骤降至 ~9s（推理不变 1.98s），`ulysses=2,tp=2` 在 Qwen-Image 与 FLUX.1-dev 上验证通过。
-- **CPU 权重在 TP 放置前分片（实验性）**：针对本地 TP 的 CPU 权重预分片，接入 generate/serve 重构后的 launch config 与 Ray serve 执行器，并配套预检日志与 API/CLI/guard 测试。
-- **CLI 量化配置别名与标准化**：float8/fp8、SVDQ,rank=N（sm120+ 选 NVFP4，否则 INT4）等便捷别名；统一文档/帮助/报错以 `--xxx-config` 为主名，`--xxx-params` 降为隐藏兼容别名；加固 backend 解析并提前拒绝非 cache-dit 后端的 SVDQ。
+- **量化检查点工作流**（#1455、#1458、3549b88）：将模型树完整复制、磁盘预检、字节校验打包进自包含的 `cache_dit_quant` 工件，直接服务于 README 中"量化"这一核心卖点，使量化从实验特性走向可生产交付。
+- **转换期固化 TP 布局**（30f314e）：Qwen-Image 2.1 Turbo NVFP4 TP2 启动时间从 ~229s 降至 ~9s（约25倍），这是最具冲击力的性能成果，对大规模并行推理意义重大。
+- **CPU 权重分片**（#1432）：在 TP 放置前对 CPU 权重分片，与 README 中"CPU Offload"和"Parallelism"两大特性直接对应，优化内存布局。
+- **CLI 统一与别名加固**（9ecf697、76cceb6、68c6a3c）：`--xxx-config` 成为主推、`--xxx-params` 为隐藏兼容别名；量化配置别名（float8/fp8/SVDQ,rank=N）降低了用户门槛。
 
-## 3. 对项目的影响和潜在意义
+### 3. 对项目的影响和潜在意义
 
-最直接的收益是**大幅缩短量化分布式推理的冷启动时间**（229s→9s），显著改善大模型服务部署体验。自包含检查点降低了量化产物分发与复现的门槛，配合序列化工作流形成闭环。实验性的 CPU 权重分片为低显存场景（CPU offload + TP 组合）铺路。CLI 标准化与别名在不破坏兼容性的前提下降低了使用门槛，测试覆盖（含错误路径）保证了重构质量。
+- **量化闭环打通**：convert → serve → curl 全链路可验证，量化不再是"转换后需重新处理"的半成品，而是即转即用的完整流程，显著提升用户体验和生产就绪度。
+- **启动性能突破**：9s vs 229s 的量化检查点加载意味着量化推理的冷启动成本大幅降低，对云服务和弹性扩缩容场景极为关键。
+- **工程规范化**：CLI 命名统一、隐藏兼容层、测试覆盖（API/CLI/guard测试）表明项目从功能堆砌走向接口治理。
 
-## 4. 值得关注的技术点
+### 4. 值得关注的技术点
 
-- **"转换期烘焙 TP"** 代替"加载期致密化+重量化"的思路，是分布式量化加载的典型优化范式。
-- sm120 内核门槛（12,0）的显式匹配，说明项目开始针对新架构 GPU 做硬件感知的量化选型。
-- 自包含检查点的**字节校验与磁盘预检**，体现对大规模模型转换可靠性的重视。
-- 权重分片、launch config、Ray serve 执行器的贯通，展示了配置在多层执行栈中的一致性设计。
-- 实验性标记（[Experimental]）表明 TP 权重分片尚在验证阶段，后续可能有接口调整。
+- **TP 布局固化到检查点**：避免加载时"致密化 + 重新量化"的开销，这是分布式量化检查点的经典难题，此处采用转换期烘焙方案
+- **自包含工件 + 字节校验**：确保量化检查点的完整性和可移植性，配合 `in-place cache_dit_quant` 不动源文件
+- **多后端/多架构验证**：`ulysses=2,tp=2` 在 Qwen-Image 和 FLUX.1-dev 上均验证通过，说明通用性
+- **sm120 内核适配**：INT4/NVFP4 按 GPU 架构自动选择，体现硬件感知设计
 
-## 5. 对项目发展的整体影响
+### 5. 对项目发展的整体影响
 
-README 定位是"带缓存、并行、量化、CPU offload 的 PyTorch 原生 DiT 推理引擎"。本批提交集中强化了**量化**与**并行**两大支柱：量化从单一工具升级为完整的检查点生命周期管理（转换、自包含存储、快速加载、服务），并行则从基础 TP 拓展到 CPU 权重分片与预烘焙布局。两者叠加使"高性能量化分布式推理"从概念走向开箱即用，配合文档中新增的 Qwen-Image-2.1-Turbo 端到端示例与 BF16/量化延迟对比，项目正从功能堆叠走向**面向生产部署的易用性与性能打磨**阶段，对吸引真实用户下载（pepy 徽章所展示的下载量指标）有直接推动作用。
-
-总体而言，这批提交标志着 cache-dit 在量化工作流成熟度和分布式加载性能上迈出了关键一步，是项目向高性能推理引擎目标收敛的实质性进展。
+这些提交标志着 cache-dit 从"拥有量化能力"向"量化体验成熟化"的关键跃迁。结合 README 中"Cache、Parallelism、Quantization、CPU Offload"四大核心特性，本次变更重点强化了 **Quantization × Parallelism 的交叉点**——量化与张量并行的深度协同。启动时间数量级的改善、自包含检查点、CLI 人性化三项叠加，将直接推动项目在 PyTorch 生态中的生产采用率。大量文档更新也说明项目正面向外部用户完善上手路径，为后续稳定发布（PyPI 下载量已在 README 中展示）做准备。
 
 ## 详细提交记录
 
@@ -5521,51 +7030,213 @@ Add serialized quantized pipeline conversion and reload workflow
 
 - **描述**: A high-throughput and memory-efficient inference and serving engine for LLMs
 - **语言**: Python
-- **星标数**: 98045
-- **最后更新**: 2026-12-02T17:01:18Z
+- **星标数**: 98060
+- **最后更新**: 2026-12-03T00:40:38Z
 
 ## 提交统计
 
-- **昨日提交总数**: 76
-- **提交者数量**: 61
-- **主要提交者**: yeyueer, Yifei Wang, Dylan
+- **昨日提交总数**: 92
+- **提交者数量**: 72
+- **主要提交者**: Qiu Chunshuo, Pham Binh, Jessica Zhong
 
 ## AI分析总结
 
-# vLLM 昨日提交分析总结（共 76 条）
+# vLLM 昨日提交分析（共 92 条）
 
-## 1. 主要更新类型
+## 一、主要更新类型
 
-- **Bug 修复为主**（约 35 条）：Transformer 后端、多模态、KV Offload、Rust 前端、分布式、LoRA 等模块
-- **性能优化**（约 20 条）：GLM-5.3-Flash Hopper 专用解码（端到端吞吐提升约 12%）、ROCm MI325X FP8 融合 MoE、GDN/Mamba 内核调优、KV Offload 去存储屏障
-- **功能新增**（约 12 条）：Rust 前端 `/v1/messages` 端点、Responses API `min_tokens`、LoRA 新模型支持、CPU 编码器缓存事件
-- **CI/测试与文档**（约 9 条）：XPU 授权命令与测试启用、ROCm CI 清理粒度优化、amd-kernels 升级、基准测试修正
+- **Bug 修复占比最高**（约 35%）：涵盖 MoE、KV Offload、投机解码、多模态、Transformers 后端、Rust 前端、分布式 all-reduce、LoRA 缓存泄漏等子系统。
+- **功能新增**（约 30%）：Rust 前端 API 补全、LoRA 适配扩展、结构化输出校验、Kimi K3 低延迟解码路径、离线池化多模态选项等。
+- **性能优化**（约 25%）：Humming 量化解码、MoE FP8 融合内核、FlashInfer 短批次路由、ROCm/AITER 加速、GLM-5.3-Flash 专用解码等。
+- **CI/测试与重构**（约 10%）：仓库根目录运行测试、ROCm/XPU CI 恢复、OpenAI 输入校验抽取、git blame 忽略规则等。
 
-## 2. 关键变更与项目方向
+## 二、关键变更与项目方向
 
-- **Transformer 后端成熟化**：修复注意力推断、量化检查点加载、因果模型输出头等，推动其从实验走向可用
-- **Rust 前端大力建设**：Harmony 解析、结构化输出校验、Messages 端点等约 10 条，协议兼容性持续补齐，降低用户迁移成本
-- **KV Offload 生产级打磨**：滑动窗口块、junction 锁定、去 store fence、细粒度命中等多条，长上下文内存管理已进入精调阶段
-- **多硬件生态扩张**：ROCm（gfx950、MI350P、FP8 融合 MoE）、Intel XPU（FP8 批不变性、CI 授权）、Spark/NIXL 相关，跨平台战略加速
+vLLM 定位"为所有人提供简单、快速、廉价的 LLM 服务"，本日提交沿三条主线展开：
 
-## 3. 项目影响
+- **多硬件生态持续扩张**：ROCm MI350P/MI325X/MI300X–MI355X 的 Fused-MoE 配置与 amd-kernels 镜像升级、Intel XPU UCX ze_ipc KV 传输与 CI 授权、NVIDIA SM120/Spark 适配，全面降低异构算力部署门槛。
+- **MoE 与投机解码走向成熟**：Nemotron Shortcut BF16、Muse Spark 在线量化专家、DeepSeek-V2-Lite/Kimi-VL/Moonlight 等 FP8 融合配置；Laguna DFlash SWA 层、AMD MTP drafter、窄词表草稿保留等系统性打磨低延迟解码路径。
+- **KV Offload 高频迭代**：指标注册、滑动窗口共享块、惰性 CPU 命中、共享前缀 pin、异步加载去 store fence、分块大小与临时文件保护，长上下文显存/内存分层管理成为重点投入方向。
+- **Rust 前端生产化**：新增 `/v1/messages` 端点、gpt-ss/Harmony 解析与原生 token writer、xgrammar 结构化输出校验、错误分类与 metadata-only 支持、macOS 共享内存兼容修复，新一代 API 基础设施正走向就绪。
+- **多模态与新模型跟进**：Gemma4、MiMo-V2.6、Molmo2、MiniCPM-V 4.7、Qwen4Exp、GLM-5.2 等及时支持；SigLIP/LLaVA-NeXT 归一化开关、Qwen2-Audio 变长打包编码、PaddleOCR-VL/Reflection Beam 的 LoRA 支持。
 
-大量修复降低了新后端与新模型（MiMo-V2.6、Muse Spark、Qwen4Exp、Mistral Large 4、Molmo2、GLM-5.3、Reflection Beam）的落地风险；CI 与基准测试修正使性能数据更可信；API 校验（图像大小限制、422/400 错误码规范）增强安全性与可观测性。多硬件 CI 加固减少合入摩擦，支撑高频迭代，但测试矩阵负担上升需关注分支一致性。
+## 三、影响与意义
 
-## 4. 技术关注点
+- **性能收益明确**：WNA16 层 Humming 解码带来 1.1–3.4x 端到端吞吐提升；GLM-5.3-Flash 在 Hopper 上专用解码提升约 11.8%–12% 吞吐，直接兑现"fast and cheap"承诺。
+- **稳定性与可观测性增强**：Prometheus 指标警告与注册、基准吞吐按 token 计数、EPLB 缓存哈希修正、CPU 缓存 pin 泄漏修复、媒体不可达返回 422，生产监控与长服务场景可靠性显著提升。
+- **AI 协作研发成为常态**：多数提交含 Claude、Codex、Cursor、Copilot、vllm-agent 等共同署名，人机协同流程成熟；而 KV Offload 等提交合作者众多，暗示复杂子系统维护成本上升。
 
-- **AI 协作常态化**：约半数提交含 Claude/Codex/vllm-agent 等 AI 共同署名，人机协作已成开发常态
-- **行并行偏置与 all-reduce 顺序**：LoRA TP 场景下偏置须在归约后应用，是多 GPU 正确性的典型陷阱
-- **异步 KV 加载去 store fence**：内存屏障精简是低延迟 offload 的优化手法
-- **FlashInfer/aiter 深度集成**：短批 prefill 路由、MQA logits、autotune 缓存哈希等
-- **Mamba/线性注意力状态管理**：ReplaySSM 环形追踪器、GDN 圆缓冲修复趋于精细
-- **编译期缓存按文件清理**：ROCm CI 从每测试改为每文件，减少重复编译开销
+## 四、值得关注的技术点
 
-## 5. 整体评价
+- **投机解码与 KV Cache 协同设计**：DFlash SWA 滑动窗口缓存、Mamba ReplaySSM 环形追踪器、解码态在缓存块边界保留，体现对 Attention + SSM 混合架构状态的精细控制。
+- **算子融合范例**：Gemma4 将 post-attention 残差加法融合进 pre-FFN RMSNorm。
+- **分布式扩展的隐性陷阱修复**：弹性 EP 下 scale-up 保留统计日志、MTP 下修正 (B,1) 序列长度行边界、BF16 参考舍入容忍的调度精度检查。
+- **可诊断性改进**：CUDA peer access 缺失时明确报错，FlashInfer PCIe IPC 降级路径由静默失败转为可诊断错误；越界 top_k/stream_interval 返回 400、图片文件大小校验等提升了防御性。
 
-这些提交共同服务于 README 的 "Easy, fast, and cheap LLM serving for everyone" 愿景：**Easy** 体现为 API 校验、错误信息清晰与前端解析健壮；**fast** 体现为专用解码、prefill 路由与内核调优；**cheap** 体现为 KV Offload 与多硬件支持。vLLM 正从功能扩张转向生产级稳定性与多后端、多硬件、多协议的精耕阶段，持续向多协议兼容、跨平台加速的 LLM 服务底座演进。
+## 五、整体结论
+
+昨日 92 条提交显示 vLLM 在广度（ROCm/XPU/Spark 后端与前沿模型）、深度（Spec Decode、KV Offload、MoE 融合内核）、质量（Bug 修复、CI 规范化、可观测性）三条主线上同步推进，辅以 Rust 前端重塑 API 基础设施。项目正从"能跑"走向"跑得稳、跑得省、跑得广"，在激烈的 LLM 服务引擎赛道中持续巩固其开源生态的领先地位。
 
 ## 详细提交记录
+
+### [169477f](https://github.com/vllm-project/vllm/commit/169477f500933c70e47d77ef1bfd4dc98016afce)
+
+- **作者**: Shaun Kotek
+- **时间**: 2026-12-02T23:40:20Z
+- **提交信息**: [Bugfix][MoE] Support Nemotron Shortcut BF16 without an explicit backend flag (#71285)
+
+Signed-off-by: Shaun Kotek - Nvidia <skotek@nvidia.com>
+Co-authored-by: OpenAI Codex <noreply@openai.com>
+
+### [ec62dcb](https://github.com/vllm-project/vllm/commit/ec62dcbd4a9ee7952794da053b3d64ada4412233)
+
+- **作者**: Moein Khazraee
+- **时间**: 2026-12-02T23:39:34Z
+- **提交信息**: [Bugfix][KV Offload] Warn and skip unregistered Prometheus metrics (#70930)
+
+Signed-off-by: Moein Khazraee <moein@nvidia.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [e6a4155](https://github.com/vllm-project/vllm/commit/e6a4155a69529448406022322445a182a9f6c69e)
+
+- **作者**: Orkhan Huseynli
+- **时间**: 2026-12-02T23:25:28Z
+- **提交信息**: [Bugfix][Metrics] Keep stat logger settings on elastic EP scale-up (#70347)
+
+Signed-off-by: Orkhan Huseynli <orkhan.huseyn@outlook.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [b5a8088](https://github.com/vllm-project/vllm/commit/b5a808823d2ec9b18a2f42cd212d344880001aba)
+
+- **作者**: Matthew Bonanni
+- **时间**: 2026-12-02T23:22:53Z
+- **提交信息**: [Spec Decode] Keep Laguna DFlash SWA layers on a sliding-window KV cache (#71155)
+
+Signed-off-by: Matthew Bonanni <mbonanni@redhat.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [223e2b0](https://github.com/vllm-project/vllm/commit/223e2b0b239a717ac8caecfacbe49d106875a36f)
+
+- **作者**: mispa-ms
+- **时间**: 2026-12-02T23:07:05Z
+- **提交信息**: [Kimi K3][Specialized decode] Low-latency TP8 x DCP8 and DCP16 decode paths, wide steps to 480 rows, hybrid EpMoe schedule (#69998)
+
+Signed-off-by: Mi Sun Park <misunp@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: mergify[bot] <37929162+mergify[bot]@users.noreply.github.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [c38b543](https://github.com/vllm-project/vllm/commit/c38b543e5e89048601d14c09c22236b0d794f099)
+
+- **作者**: Harry Mellor
+- **时间**: 2026-12-02T22:47:37Z
+- **提交信息**: [Bugfix][Transformers backend] Trace through modules outside the traced module (#71358)
+
+Signed-off-by: Harry Mellor <19981378+hmellor@users.noreply.github.com>
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+
+### [edea880](https://github.com/vllm-project/vllm/commit/edea880d3d0b4b05172e4cb05cd817936258547d)
+
+- **作者**: Aaron Pham
+- **时间**: 2026-12-02T22:38:30Z
+- **提交信息**: [KV Connector][NIXL] Make the Mamba checkpoint backoff opt-in (#71368)
+
+Signed-off-by: Aaron Pham <contact@aarnphm.xyz>
+
+### [6e3823f](https://github.com/vllm-project/vllm/commit/6e3823fd1aff3ef79e925c5665e3628911a240ac)
+
+- **作者**: Harry Mellor
+- **时间**: 2026-12-02T22:20:28Z
+- **提交信息**: [CI] Run tests from the repository root (#71130)
+
+Signed-off-by: Harry Mellor <19981378+hmellor@users.noreply.github.com>
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+
+### [691e91c](https://github.com/vllm-project/vllm/commit/691e91c8b1ba96ff5a9c477025040c515157ff58)
+
+- **作者**: djangoz-nv
+- **时间**: 2026-12-02T22:19:52Z
+- **提交信息**: [KV Offload] Register KVCR's kvcr_unserved_blocks metric (#69317)
+
+Signed-off-by: Django Zhang <djangoz@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+Co-authored-by: Robert Shaw <114415538+robertgshaw2-redhat@users.noreply.github.com>
+
+### [631cab7](https://github.com/vllm-project/vllm/commit/631cab71e6b0dea9db5ca3eff66b78c8c87881b3)
+
+- **作者**: Matvei Pashkovskii
+- **时间**: 2026-12-02T21:11:36Z
+- **提交信息**: [Model][Gemma4] Fuse post-attention residual add into pre-FFN RMSNorm (#53273)
+
+Signed-off-by: Matvei Pashkovskii <mpashkov@amd.com>
+Signed-off-by: Matvei Pashkovskii <matvei.pashkovskii@amd.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Simon Danielsson <70206058+simondanielsson@users.noreply.github.com>
+
+### [cd1ee5c](https://github.com/vllm-project/vllm/commit/cd1ee5c4b060ac709782beb2a1522f8499cc03fa)
+
+- **作者**: Flora Feng
+- **时间**: 2026-12-02T21:11:00Z
+- **提交信息**: [Perf] Use Humming instead of per-forward dequantization for WNA16 linear layers, 1.1~3.4x E2E throughput improvement (#69020)
+
+Signed-off-by: Flora Feng <4florafeng@gmail.com>
+
+### [40e16a2](https://github.com/vllm-project/vllm/commit/40e16a2418b2af2aae493629f2d8e52fb46243e1)
+
+- **作者**: lingxling
+- **时间**: 2026-12-02T20:27:56Z
+- **提交信息**: [Bugfix][SM120][MLA] Enable dense prefill for FlashInfer sparse MLA (#68818)
+
+Signed-off-by: lingxling <lingxling3@163.com>
+Signed-off-by: Matthew Bonanni <mbonanni@redhat.com>
+Co-authored-by: OpenAI Codex <codex@openai.com>
+Co-authored-by: Matthew Bonanni <mbonanni@redhat.com>
+Co-authored-by: mergify[bot] <37929162+mergify[bot]@users.noreply.github.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [9b17e4f](https://github.com/vllm-project/vllm/commit/9b17e4f68854d3df9ef85ad4675c832db6b75fa3)
+
+- **作者**: Mikko Tukiainen
+- **时间**: 2026-12-02T19:48:25Z
+- **提交信息**: [ROCm][Perf][Muse Spark] Run the PTPC FP8 routed experts through AITER with `--moe-backend aiter` (#67392)
+
+Signed-off-by: Mikko Tukiainen <Mikko.Tukiainen@amd.com>
+Co-authored-by: Cursor <cursoragent@cursor.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+Co-authored-by: mergify[bot] <37929162+mergify[bot]@users.noreply.github.com>
+
+### [05a3fd7](https://github.com/vllm-project/vllm/commit/05a3fd73f9665bbe66f6ae109f06460866591c5a)
+
+- **作者**: stefankoncarevic
+- **时间**: 2026-12-02T19:05:13Z
+- **提交信息**: [Bugfix] Fix top_k_per_row_decode row ends for (B, 1) seq_lens under MTP (#71343)
+
+Signed-off-by: Stefan Koncarevic <stefan.koncarevic@amd.com>
+
+### [13b5165](https://github.com/vllm-project/vllm/commit/13b5165c1ae9dd9e285c318d6d6ded062fed7050)
+
+- **作者**: Maithili Joshi
+- **时间**: 2026-12-02T18:28:12Z
+- **提交信息**: [Bugfix][Spec Decode] Preserve target-only tokens with narrower draft vocabularies (#61152)
+
+Signed-off-by: maithilijoshi20 <maithilij2003@gmail.com>
+Signed-off-by: maithilijoshi20 <97733343+maithilijoshi20@users.noreply.github.com>
+Co-authored-by: OpenAI Codex <codex@openai.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+Co-authored-by: Giancarlo Delfin <32987265+TheEpicDolphin@users.noreply.github.com>
+
+### [71c75db](https://github.com/vllm-project/vllm/commit/71c75dbd8f1034f5dc99b105195f828dc820ec3f)
+
+- **作者**: Sriram Kumar
+- **时间**: 2026-12-02T18:05:26Z
+- **提交信息**: [ROCm] Use aiter.paged_mqa_logits for the sparse indexer decode logits (#60042)
+
+Signed-off-by: Sriram Kumar <sriramkumar.kishorekumar@amd.com>
+Signed-off-by: Sriram Kumar <skishore@amd.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+Co-authored-by: Simon Danielsson <70206058+simondanielsson@users.noreply.github.com>
+Co-authored-by: Douglas Lehr <91553416+dllehr-amd@users.noreply.github.com>
 
 ### [991a027](https://github.com/vllm-project/vllm/commit/991a027aeb5d0c29daf6dffc5b33425599d1460c)
 
@@ -6329,38 +8000,41 @@ Co-authored-by: vllm-agent <claw@inferact.ai>
 
 - **描述**: A framework for efficient model inference with omni-modality models
 - **语言**: Python
-- **星标数**: 8074
-- **最后更新**: 2026-12-02T17:01:20Z
+- **星标数**: 8078
+- **最后更新**: 2026-12-02T23:50:45Z
 
 ## 提交统计
 
 - **昨日提交总数**: 3
 - **提交者数量**: 3
-- **主要提交者**: Kevin H. Luu, Hongsheng Liu, wangyu
+- **主要提交者**: wangyu, Kevin H. Luu, Hongsheng Liu
 
 ## AI分析总结
 
-## 昨日提交分析（vllm-omni，第 1/1 批）
+# vllm-omni 昨日提交分析（3 条记录）
 
-### 1. 主要更新类型
-- 以 **CI/构建维护（2 条）** 和 **文档更新（1 条）** 为主，属于发布周期内的收尾性工作，无新增功能或性能优化。
+## 1. 主要更新类型
+本次提交以**基础设施维护**为主，无新功能或性能优化：
+- **CI/Build 修复**：2 条，涉及 CI 作业认证与 ARM64 发布镜像的 wheel 元数据修复。
+- **文档更新**：1 条，为 v0.34.0 版本更新发布与升级文档。
 
-### 2. 关键变更点及与项目方向的关系
-- **恢复隔离 H100/L4 任务的 HF 认证**：修复了 GPU 分层 CI 作业无法访问 Hugging Face 模型权重的问题，保证多硬件矩阵测试链路的完整性。
-- **修复 ARM64 发布镜像中 cuSPARSELt 的 wheel 元数据**：解决 ARM64 平台稀疏算子依赖包在安装时的元数据损坏问题，直接服务于 README 强调的"跨平台、低成本"目标。
-- **同步 v0.34.0 发布与升级文档**：为刚发布的版本补齐迁移指引，配合项目的快速迭代节奏。
+## 2. 关键变更点及与项目方向的关系
+- **恢复隔离 H100/L4 作业的 HF 认证**（#11551）：修复了 GPU 隔离环境下 HuggingFace 模型/数据集下载鉴权失败的问题。omni 多模态模型（如音频、图像、视频模型）通常需从 HF 拉取权重与 tokenizer，认证缺失会直接阻塞多卡并行的 CI 验证流程。
+- **修复 ARM64 镜像 cuSPARSELt wheel 元数据**（#11420）：cuSPARSELt 是稀疏矩阵运算加速库，元数据损坏会导致依赖解析失败，影响 ARM64（如 Ampere/Graviton 类服务器）上推理部署的可安装性，与项目"cheap serving"的低成本、多平台目标直接相关。
+- **v0.34.0 发布/升级文档**（#11248）：完善版本迭代的用户迁移指引，降低社区升级成本。
 
-### 3. 对项目的影响与潜在意义
-- 修复 CI 认证和 ARM64 依赖问题可减少构建失败率、降低维护成本，使贡献者的 PR 验证更顺畅。
-- ARM64 稀疏算子修复扩展了在服务器级 ARM 设备（如 Graviton/Ampere）上的推理可用性，契合"everyone"的普惠定位。
-- 文档及时更新有助于外部用户平稳升级，降低版本碎片化风险。
+## 3. 对项目的影响与潜在意义
+- **提升 CI 稳定性与发布质量**：认证与镜像修复减少了"绿变红"的假失败，使多模态模型在异构 GPU（H100 训练级、L4 推理级）上的回归测试更可信。
+- **扩大硬件覆盖**：ARM64 镜像修复意味着项目能在更多边缘/低成本服务器上开箱即用，契合 README 中 "for everyone" 的普惠定位。
+- **规范版本管理**：发布文档跟进表明项目进入稳定节奏的版本迭代，利于企业用户规划升级路径。
 
-### 4. 值得关注的技术点
-- **cuSPARSELt 与 cuDNN 的版本耦合**：稀疏算子 wheel 元数据对依赖链极其敏感，ARM64 交叉构建环境下的打包校验值得持续关注。
-- **HF 认证在 CI 中的隔离管理**：如何在安全隔离环境中注入凭证，是多硬件 CI 设计的通用难题。
+## 4. 值得关注的技术点
+- **GPU 隔离作业中的密钥注入模式**：CI 在容器级隔离下仍需安全传递 HF token，涉及 secrets 的作用域管理。
+- **cuSPARSELt 与 wheel 元数据（METADATA/WHEEL）一致性**：自定义构建流程中依赖声明的可复现性问题，是 ARM64 交叉构建的常见坑。
+- **多 GPU 型号矩阵测试**（H100 vs L4）：说明项目针对不同算力档位的推理场景分别做验证。
 
-### 5. 对项目发展的整体影响
-这些提交表明 vllm-omni 当前处于 **v0.34.0 发布后的稳定期**，团队优先保障 CI 基础设施、多硬件（x86/ARM64、H100/L4）构建链路与文档一致性，这为后续引入新的多模态模型（语音、视觉等）和性能优化功能打下了可靠的工程基础。
+## 5. 对项目发展的整体影响
+这些提交属于**工程健康度建设**，虽不直接扩展 omni-modality 能力，但为后续功能开发铺路：稳定的 CI 是多模态模型持续集成的前提，跨平台镜像修复保障了"easy, fast, cheap"的分发承诺，而发布文档的及时更新则强化了社区信任。整体上，它们反映出项目从功能扩张期转向**生产就绪与生态打磨期**，为吸引更多推理场景用户和贡献者打下基础。
 
 ## 详细提交记录
 
