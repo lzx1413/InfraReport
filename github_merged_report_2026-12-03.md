@@ -32,43 +32,39 @@
 
 - **描述**: VeOmni: Scaling Any Modality Model Training with Model-Centric Distributed Recipe Zoo
 - **语言**: Python
-- **星标数**: 2321
-- **最后更新**: 2026-12-03T07:42:11Z
+- **星标数**: 2322
+- **最后更新**: 2026-12-04T03:38:19Z
 
 ## 提交统计
 
 - **昨日提交总数**: 3
 - **提交者数量**: 2
-- **主要提交者**: whzhang, Coach257
+- **主要提交者**: Coach257, whzhang
 
 ## AI分析总结
 
-## 提交分析总结（ByteDance-Seed/VeOmni，昨日第 1/1 批）
+# VeOmni 昨日提交分析（3条记录）
 
-### 1. 主要更新类型
-- **性能优化**为主：针对 NPU 硬件的 MoE 分组矩阵乘计算路径进行梯度裁剪式优化。
-- **功能新增**：SeedOmni 框架扩展了对 DeepSeek-V4.1-Flash 模型训练的支持，横跨模型定义、配置与文档。
-- **Bug 修复/可靠性增强**：修复了确定性训练未覆盖 FlashAttention 的问题，并引入严格模式（strict mode）。
+## 1. 主要更新类型
+本次提交以 **性能优化** 和 **功能新增** 为主，辅以 **确定性修复**，整体覆盖了训练效率、模型扩展和可复现性三个维度。
 
-### 2. 关键变更点及与项目方向的关系
-- VeOmni 的核心定位是"以模型为中心的分布式训练配方库（Recipe Zoo）"，旨在让任意模态模型的训练都能高效扩展。本批提交恰好覆盖了配方库的三个关键维度：**算子层效率**（跳过 NPU MoE 无用梯度）、**模型谱系扩充**（接入 DeepSeek-V4.1-Flash）、**训练可靠性**（全链路确定性）。
-- NPU MoE 梯度跳过属于面向国产 AI 加速卡的深度适配，表明项目在多硬件后端（不止 GPU）上的持续投入，与"scaling any modality"的跨平台训练愿景一致。
-- DeepSeek-V4.1-Flash 的接入延续了 SeedOmni 作为大模型训练底座的角色——新模型即新配方，符合 "recipe zoo" 的可插拔扩展模式。
+## 2. 关键变更点与项目方向的关系
+- **NPU MoE 梯度跳过优化（#1518）**：针对昇腾 NPU 后端的 MoE 分组矩阵乘法，跳过未使用的梯度计算。这直接服务于项目"扩展任意模态模型训练"的目标，特别是在国产硬件加速场景下降低冗余计算开销。
+- **DeepSeek-V4.1-Flash 训练支持（#1502）**：在 SeedOmni 框架中新增对 DeepSeek-V4.1-Flash 模型的训练能力，涵盖模型定义、配置和文档，体现了项目"以模型为中心"的配方库理念——持续扩展可支持的模型谱系。
+- **FlashAttention 确定性修复（#1530）**：修复训练确定性无法贯穿到 FlashAttention 层的问题，并新增严格模式开关。这对大规模分布式训练的可复现性至关重要。
 
-### 3. 对项目的影响和潜在意义
-- **吞吐提升**：跳过无用梯度可显著降低 MoE 训练的反向计算开销，在大规模 MoE 训练中节省可观的 NPU 算力与显存。
-- **生态扩展**：对 DeepSeek-V4.1-Flash 的支持降低了用户在 VeOmni 上复现和微调前沿模型的门槛，增强社区采用意愿。
-- **可复现性保障**：确定性覆盖至 FlashAttention 加严格模式，对科研复现、A/B 对照实验和线上问题排查有直接价值，提升了框架的工程可信度。
+## 3. 对项目的影响和潜在意义
+- **训练效率**：NPU 上的 MoE 梯度优化将直接减少反向传播的计算量，对大规模 MoE 模型的训练吞吐有可量化的提升。
+- **模型覆盖广度**：新增 DeepSeek-V4.1-Flash 支持扩展了框架的模型生态，降低了用户接入新模型的门槛。
+- **工程可靠性**：确定性修复配合严格模式，使训练结果可精确复现，这是研究论文复现和工业级训练的基础保障。
 
-### 4. 值得关注的技术点
-- **MoE 分组矩阵乘的梯度裁剪策略**：如何在不损失训练正确性的前提下判定"无用梯度"，涉及自动微分图的静态分析或稀疏梯度检测。
-- **FlashAttention 与确定性训练的融合**：FlashAttention 本身因并行归约顺序而引入非确定性，项目通过严格模式将其纳入确定性约束，可能采用了确定性 kernel 或固定归约树的方案。
-- **严格模式的设计取舍**：确定性通常以性能为代价，strict mode 提供了"性能优先/复现优先"的开关，体现了对不同用户场景的兼顾。
+## 4. 值得关注的技术点
+- **MoE 分组矩阵乘法的梯度裁剪策略**：在保持计算图语义正确性的前提下跳过冗余梯度，体现了对硬件特性的深度适配。
+- **确定性严格模式设计**：FlashAttention 的非确定性算子通常在原子操作上产生随机性，修复涉及底层算子调度的确定性保证，技术难度较高。
+- **Cursor 协作开发**：两条提交均有 Cursor AI 协作标记，反映了 AI 辅助编码在该仓库中的深入应用。
 
-### 5. 对项目发展的整体影响
-结合 README 可知，VeOmni 旨在成为多模态大模型分布式训练的标准化底座。本批提交从**硬件效率、模型覆盖、训练可信性**三个轴同时推进，既强化了其在 NPU 生态中的差异化竞争力，又通过新模型配方和确定性能力巩固了"recipe zoo"的完整性与专业性，为后续吸引更多模态模型和硬件后端的接入奠定了更稳健的工程基础。
-
-**总而言之，这组提交标志着 VeOmni 正从"能训"向"高效、可复现、广覆盖"演进，持续夯实其作为多模态分布式训练基础设施的定位。**
+## 5. 对项目发展的综合影响
+这些提交延续了 VeOmni 作为"分布式训练配方库"的核心使命：在**硬件层面**（NPU MoE 优化）持续压榨性能，在**模型层面**（DeepSeek-V4.1-Flash）扩大支持范围，在**工程层面**（确定性修复）夯实可复现性基座。三者共同强化了项目在多模态大模型训练领域的基础设施地位，使框架在国产算力适配、模型扩展和生产级可靠性上形成更完整的闭环，进一步巩固其作为开源分布式训练框架的竞争力。
 
 ## 详细提交记录
 
@@ -131,8 +127,8 @@ Co-authored-by: Cursor <cursoragent@cursor.com>
 
 - **描述**: 📹 A more flexible framework that can generate videos at any resolution and creates videos from images. 
 - **语言**: Python
-- **星标数**: 2351
-- **最后更新**: 2026-12-03T01:57:18Z
+- **星标数**: 2352
+- **最后更新**: 2026-12-03T22:19:29Z
 
 ## 提交统计
 
@@ -142,31 +138,33 @@ Co-authored-by: Cursor <cursoragent@cursor.com>
 
 ## AI分析总结
 
-## 一、主要更新类型
+## 提交分析：VideoX-Fun 昨日提交（5ee6575）
 
-- **文档/资源更新**：提交 `5ee6575`（PR #536）标题为 "Update Minimax-H3 Image"，属于对 Minimax-H3 相关图片资源的替换或补充，归类为**文档与展示素材更新**，不涉及核心功能代码、Bug 修复或性能优化。
+### 1. 主要更新类型
+- **文档/资源更新**：本次提交为 "Update Minimax-H3 Image (#536)"，属于 README 或文档中展示素材（示例图片/效果图）的更新，不涉及核心代码逻辑变更。
 
-## 二、关键变更点及其与项目整体方向的关系
+### 2. 关键变更点及与项目方向的关系
+- 主要更新了 MiniMax-H3 相关的展示图片，通常出现在模型介绍、示例效果对比或样例展示区域。
+- VideoX-Fun 是一个面向多模型（CogVideoX-Fun、Wan-Fun 等）的视频/图像生成应用集合，项目持续集成新的生成模型并展示其效果。此次更新表明项目正在跟进或完善 **MiniMax-H3** 这一模型的展示内容，与项目"持续扩充支持模型、保持文档与实际产出同步"的整体方向一致。
+- PR 编号 #536 说明这是经社区/内部评审的正式贡献，流程规范。
 
-- 变更集中在 **Minimax-H3 模型的展示图片**（推测为 README、模型卡或示例效果图），用于更准确地呈现该模型的生成效果。
-- VideoX-Fun 的核心方向是围绕 **CogVideoX-Fun、Wan-Fun 等视频生成模型**提供训练与推理工具链；本次更新表明项目正在**扩展对第三方/新模型（Minimax-H3）的展示与生态覆盖**。
-- 图片资源的更新通常伴随模型版本迭代或效果改进，属于"以结果展示驱动用户认知"的常规维护动作，与项目持续引入新模型、保持文档鲜活度的整体路线一致。
+### 3. 对项目的影响和潜在意义
+- **正面影响**：确保文档中的示例图片与最新模型产出保持一致，提升用户对 MiniMax-H3 能力的直观认知，降低试用门槛。
+- **潜在意义**：
+  - 暗示 MiniMax-H3 支持可能已在近期合入或即将发布，图片更新是配套的收尾工作；
+  - 保持 README 展示素材的新鲜度，对开源项目的 Hugging Face Spaces 推广和用户转化有帮助。
+- 由于不涉及代码，**风险极低**，对稳定性、性能无可感知影响。
 
-## 三、对项目的影响和潜在意义
+### 4. 值得关注的技术点
+- 该提交本身技术含量有限，但值得关注的是 **MiniMax-H3 在 VideoX-Fun 生态中的定位**：它是纯展示性集成（仅调用 API/外部权重），还是已深度适配到统一推理框架中——这需要结合前后提交链判断。
+- 图片资源的管理方式（是否走 Git LFS、是否压缩优化）对仓库体积的影响值得留意，频繁大图更新可能导致克隆成本上升。
 
-- **用户侧**：更新后的图片能更真实反映 Minimax-H3 的生成质量，帮助开发者与研究者判断是否选用该模型，降低试错成本。
-- **项目侧**：保持 README 与演示素材的时效性，提升仓库专业度与可信度，是开源项目运营的基础但必要环节。
-- **潜在意义**：若该图片对应新发布的权重或新能力，则暗示 VideoX-Fun 正在跟进 Minimax 生态，未来可能配套新增训练/推理脚本，值得持续观察后续提交。
+### 5. 基于项目背景对发展的影响
+README 显示 VideoX-Fun 以多模型视频/图像生成为核心，通过 Hugging Face Spaces 提供在线体验。此次图片更新虽小，但体现了项目**活跃维护文档体验、紧跟新模型热点**的节奏：
+- 有助于维持社区关注度和多语言 README（中/英/日）的内容一致性；
+- 是模型生态扩张过程中的常规性支撑工作，为后续 MiniMax-H3 的完整功能支持或 Demo 上线铺路。
 
-## 四、值得关注的技术点
-
-- **图片背后的技术细节**：需关注所展示的分辨率、帧率、时长、运动幅度等指标，这些是衡量视频生成模型能力的关键维度。
-- **资源管理方式**：图片是以 Git 二进制直接提交、还是通过 LFS / 外链托管，影响仓库体积与克隆效率，对 CI/CD 也有间接影响。
-- **多语言文档同步**：仓库含中、英、日三语 README，需确认图片更新是否在三份文档中同步，避免出现展示不一致的问题。
-
-## 五、基于项目背景对项目发展的影响
-
-结合 README 可知，VideoX-Fun 是阿里 PAI 团队维护的视频生成 Fun 系列模型工具箱，以 **Hugging Face Spaces 在线 Demo** 为核心曝光渠道。本次对 Minimax-H3 图片的更新，说明项目在巩固 CogVideoX-Fun、Wan-Fun 主线的同时，**正积极拓展模型矩阵与外部模型的兼容展示**，有助于吸引更多生态用户、保持社区活跃度。虽然单次提交本身改动有限、对代码质量无直接影响，但它体现了开源项目"文档与素材持续保鲜"的运营习惯，长期来看是维持用户信任与项目生命力的重要一环。总体而言，此类提交属于**低风险、高展示价值的常规维护**，无需额外技术评估，但其关联的模型是否将获得完整训练支持，才是决定项目下一阶段发展方向的关键信号。
+总体而言，这是一次低风险、低技术密度但具备**生态信号意义**的文档资源更新，反映项目处于持续集成新模型的活跃开发期。
 
 ## 详细提交记录
 
@@ -189,43 +187,1931 @@ Co-authored-by: Cursor <cursoragent@cursor.com>
 
 - **描述**: FlashInfer: Kernel Library for LLM Serving
 - **语言**: Cuda
-- **星标数**: 7055
-- **最后更新**: 2026-12-03T19:01:03Z
+- **星标数**: 7056
+- **最后更新**: 2026-12-04T05:36:57Z
 
 ## 提交统计
 
-- **昨日提交总数**: 30
-- **提交者数量**: 20
-- **主要提交者**: eigen, Devanshi Jain, Yue Weng
+- **昨日提交总数**: 37
+- **提交者数量**: 24
+- **主要提交者**: xueweilnvidia, eigen, Artem Perevedentsev
 
 ## AI分析总结
 
-# FlashInfer 昨日提交总结（共 30 个提交）
+# FlashInfer 昨日提交合并总结
 
-## 一、主要更新
-以 **Bug 修复与功能新增**为主，辅以性能优化和 CI 加固，并正式发布 **0.7.7**。功能面集中在稀疏注意力（QSA/MSA/DSA）、MoE 各后端与 batch-invariant 确定性推理的补齐；性能面涉及 GEMM 编译缓存、量化内核重构与 MoE epilogue 优化。
+## 1. 主要更新
+昨日 37 个提交围绕**推理内核性能优化、批不变性落地与大规模 MoE 部署**三大主线展开。
+- **Bug 修复（约 15 项）**：autotuner 多 runner 缓存失效、JIT 制品下载锁超时、prefill 异步拷贝竞态、MXFP8 scale 下溢、SM100/SM103 权重对齐缺失、CUDA graph 掩码字段 NaN 泄漏、批不变注意力 NaN 传播、MoE finalize 确定性等。
+- **功能新增**：批不变注意力支持 fp8/NVFP4 KV 缓存与 NVFP4 4over6 配方、KDA 多 token 验证（MTP/投机解码）、QSA FP8、MSA top-k 索引器、SM90 稀疏 MLA decode、SM103 block-sparse decode；MoE 新增 firefly NVFP4（SM107）、DeepSeek fp8 批不变后端、prims_ts 预计算路由元数据；选择性 MQA TopK 扩展至 prefill；ResServe KExt/MExt 实验内核。
+- **性能优化**：Cake prefill 混合 launch 提速 1.16–1.94×、Cake all-to-all 量化最高 82×、MoE 经 PDL 链消除两次冗余 launch、CuTe-DSL GEMM 磁盘缓存与无 GPU 并行预编译；MegaMoE nosync 内核深化，单 rank token 上限 128→224。
+- **工具链与 CI**：CUTLASS DSL 4.9 适配、CUDA 13.5 支持、GPU 架构守卫，版本升至 0.7.7；修正 bot 消息清洗测试断言。
 
-## 二、关键变更
-- **正确性修复**：修复 MXFP8 块尺度在 (2⁻¹²⁷, 2⁻¹²⁶) 区间因 fast-math 导致的浮点冲刷；`mm_mxfp8_mxfp4` 在 SM100/SM103 上增加 32 字节对齐前置拒绝，规避 TMA 异步粘性错误；修复 CUDA Graph 下自定义掩码的 NaN 泄漏（#10273，经描述符字段传递 `first_key`、逐行清零，237/237 输出位级一致）；修复小批量 finalize 非按 slot 求和破坏批次不变性（#10182）及 MXFP8 全零块量化为 NaN。
-- **稀疏注意力覆盖**：新增 SM107 QSA FP8 特化后端、MSA 融合 top-k 索引器、SM103 block-sparse MSA specialized 后端、SM90 DSA 稀疏 MLA decode；选择性 MQA TopK 扩展至 prefill，适配 Kimi-K3、GLM-5.3、DS-V4.1。
-- **MoE 全栈优化**：Cake MNNVL 全对全后端（combine 量化最高提速 82×）、firefly NVFP4 扩展到 SM107（几何平均提速约 1.24×）、DeepSeek FP8 批量不变 block 后端、MoE-EP Blackwell 自动选择与 v2 调优、prims_ts 复用 TRT-LLM 路由元数据、routed NVFP4 kernel 由 5 个精简到 3 个；SM120 MegaMoE 新增跨主机 32 ranks 大 EP（较 cake 快 1.2–2.3×）、CuTe-DSL MoE FC2 三种 epilogue（B300 大 batch 最高 1.29×）。
-- **batch-invariant 补齐**：NVFP4 4over6 配方、KDA 多 token 投机解码（MTP）。
-- **工程与 CI**：BF16 CuTe-DSL GEMM 磁盘缓存 + GPU-less 子进程并行预编译，降低约 95% 编译耗时；H100 镜像补 FA3 依赖、CUDA 13.5 与 PyTorch nightly 入矩阵、bot 检查切换 OpenAI 路由。
-- **实验特性**：ResServe KExt/MExt FP4 残差推理核，置于 `flashinfer.resserve` 与 `experimental/`，无自动后端选择。
+## 2. 关键变更与项目方向
+核心主线是**批不变性全链路落地**：从注意力、量化配方到 MoE、KDA/投机解码，均以位级一致测试保证 eager/graph、跨 rank、跨请求形状的确定性，直接服务 RL rollout 的 log-prob 重算与 SGLang/vLLM 需求。其次是**稀疏注意力与新硬件补齐**：将 FlashMLA 等外部 vendored 内核收编为受版本管理的官方 API，为 Rubin（SM107）、Blackwell、Hopper 提供 QSA/MSA/DSA 专用后端，确立 `backend=auto/specialized/cake/cutedsl` 统一路由与统一 `MoELayer` 抽象。第三是**大规模 EP 从单机推向多机**：MegaMoE 支持最多 32 rank 跨主机通信，主机内走 P2P、跨主机走 NCCL GIN 并自动选择通信域，EP16 相对 cake 提速 1.3–2.3×，EP8 提速 1.2–1.75×，显著扩大 nosync 适用窗口。
 
-## 三、项目影响
-三条主线清晰：一是持续打磨 Blackwell/Rubin（SM100/103/107/120）内核的数值正确性与鲁棒性，减少难以排查的异步故障；二是围绕"位级确定性"补齐算子覆盖（MTP、4over6、注意力掩码、MoE 求和序），强化差异化卖点；三是通过编译缓存、配置显式化与 CI 补强降低集成门槛，改善 vLLM、SGLang 等框架的冷启动与回归体验。0.7.7 的发布标志这些修复与优化正式交付，推动项目从"内核集合"向"生产级推理基座"演进。
+## 3. 值得关注的技术点
+- autotuner 将默认 tactic 纳入缓存键，以"缓存键含比较上下文"解决多 rank 分歧；prefill 采用 ping-pong 双缓冲加 `event.query()` 零停顿快路径。
+- **"类即配方"方法论**：量化路径与注意力字段固化为可枚举、可位级穷举验证的类。
+- **PDL 链优化**：memset 融入 GEMM 空闲 warp，消除小 batch 下 15µs 级固定开销。
+- **双 die 局部性域权重**：单副本内存、就近执行 grouped GEMM，是多芯片 GPU 典型范式。
+- **K1–K4 多级 TopK 选择**：采样→GEMM 过滤→候选选择→精确重打分，兼顾长短序列。
+- **无 CUDA 子进程共享缓存并行编译**：破解 vLLM 95% 调优时间耗在 CuTe-DSL 编译的痛点。
+- **按阶段对齐调试法**：用 per-CTA 时间戳定位移植内核与参考实现差异，是可复用的内核移植方法论。
+- **双阈值触发**：`max_tokens_per_rank` 与 `max_tokens_per_expert` 共同决定 nosync 启用，防御负载不均衡。
+- **兼容性优先的 tactic 扩展**：CuTe-DSL NVFP4 MoE FC2 尾声策略以可选第 4 元组元素保持接口向后兼容，大 batch 最高提速 1.29×；注意 L2 hint 依赖 fused finalize 与 bf16 输出，Rubin/swap_ab 路径被排除。
 
-## 四、值得关注的技术点
-- 用 `block_max` 位模式取尺度字节替代会被冲刷的浮点路径，是典型的 fast-math 陷阱规避。
-- TMA 对 `CU_TENSOR_MAP_DATA_TYPE_16U4_ALIGN16B` 的 32 字节对齐硬性要求及视图偏移问题。
-- CUDA Graph planner 无法回读掩码，需在 `plan()` 中由掩码字节推导 `F_KEY_LO` 字段 15。
-- 统一 `backend` 参数体系（auto/specialized/cake/cutedsl），刻意不设 "native"，`auto` 仅选择不含行为。
-- `kernel_variant` 由 `None` 隐式变为 `"cache"` 属行为变更，调用方需注意；v2 调优用完整前向计时并持久化缓存。
-- ResServe 中 `griddepcontrol_wait` 后读取 alpha 的同步语义，以及 Base-K 分层权重需独立打包 scale 的约束。
-- MegaMoE 以 per-CTA 时间戳逐相位对齐参考内核的调优方法论，FC2 的 L2 hint 需 fused finalize 与 bf16 输出配合且在 `swap_ab` 路径被显式拒绝。
+## 4. 对项目发展的整体影响
+FlashInfer 正从"通用内核库"演进为**可验证、可部署的推理基础设施**：正确性修复提升生产可信度，批不变性与稀疏注意力覆盖 RL 和低位推理新场景，跨主机 EP 与新硬件首发支持对齐 DeepSeek、GLM 等前沿稀疏模型的部署形态，编译缓存与 CI 守卫改善下游集成体验。这些变更整体强化了 FlashInfer 在 MoE、量化与确定性推理场景中的竞争力，为下一代超大参数模型的高效部署铺平道路。
 
 ## 详细提交记录
+
+### [18b6210](https://github.com/flashinfer-ai/flashinfer/commit/18b621082f9b3d9cf0911160dd2031883dc977f0)
+
+- **作者**: losewayy
+- **时间**: 2026-12-03T23:17:32Z
+- **提交信息**: fix(autotuner): retune when the v2 default runner changes (#9318)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+In multi-runner `autotune_v2()` tuning, the first runner's default
+tactic participates in the comparison. Reordering `[A, B]` to `[B, A]`
+leaves the runner set unchanged but changes the default, so a cached
+winner can skip measuring B's default.
+
+Record the compared default alongside the runner coverage. If the
+current default was missing from the cached comparison, tune again; an
+unchanged default still hits the cache. Lookup-only replay and v1 tuning
+keep their existing behavior.
+
+## 🔍 Related Issues
+
+Follow-up to the [v2 default runner
+finding](https://github.com/flashinfer-ai/flashinfer/pull/9144#discussion_r4505221292).
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/autotuner/test_autotune_cache_v2.py
+tests/cpu/autotuner/test_autotuner_configs.py`
+
+Verified locally with CPU tensors and controlled timings across
+`test_autotune_cache_v2.py` and `test_autotuner_configs.py`, covering
+warm in-memory reuse, managed-cache reload, and subsequent re-tuning
+cache hits. Native GPU profiling was not run locally.
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+After upgrading, existing v2 multi-runner cache entries re-profile once
+to measure the current default, and cache entries written since #9289
+for runners with a tactic pool also re-profile once under `autotune()`.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Improvements**
+* In supported v2 workflows, autotuning can compare a runner’s default
+tactic with other candidates, including when runner order changes.
+* Candidate coverage accounts for runner-order changes, allowing the
+current first runner’s default tactic to be profiled when needed.
+* Valid cached selections are reused without repeat profiling, and
+persisted selections remain available after cache reloads. Legacy
+storage behavior remains unchanged.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+### [f5eb6df](https://github.com/flashinfer-ai/flashinfer/commit/f5eb6dffea70bcf9a080e5c456cf2ef8f32e4d05)
+
+- **作者**: Vincent
+- **时间**: 2026-12-03T23:15:20Z
+- **提交信息**: feat(batch_invariant): fp8 and NVFP4 KV caches for the batch-invariant attention class (#9290)
+
+## 📌 Description
+
+This PR adds fp8 and NVFP4 KV caches to the batch-invariant attention
+class of #8590. `BatchDecodeWithPagedKVCacheWrapper`,
+`BatchPrefillWithPagedKVCacheWrapper` and
+`BatchPrefillWithRaggedKVCacheWrapper` with `batch_invariant=True`
+accept `kv_data_type` `torch.float8_e4m3fn` / `torch.float8_e5m2`
+(per-tensor `k_scale` / `v_scale`, or per-(token, head) scales with
+`use_token_head_sf=True`) and the packed NVFP4 cache (`torch.uint8` with
+e4m3 block scales in `kv_cache_sf`), in the forms the non-invariant
+wrappers take. A reviewer's guide is in the first comment.
+
+**Why.** RL rollouts: an fp8 cache holds twice the tokens of a bf16 one
+(NVFP4 about 3.5 times), and until now a low-bit rollout had no
+batch-invariant kernel, so its log-probs could not be recomputed bit for
+bit.
+
+**The classes.** One class per (head dim, KV format, mask mode); the
+three wrappers compute one class. The dataflow is the bf16 class's; only
+leaves and scales change.
+
+| class | K / V leaves | where the scales enter |
+|---|---|---|
+| `attention.e4m3kv`, `attention.e5m2kv` | the fp8 value widened to bf16
+exactly (a bit movement) | `k_scale` inside the one host constant `c =
+fp32(sm_scale * k_scale * log2 e)`; one `mul.rn` by `v_scale` before the
+single output rounding |
+| `attention.nvfp4kv` | e2m1 value times its e4m3 block scale, an exact
+bf16 value | as above |
+| `attention.e4m3kv_th`, `attention.e5m2kv_th` | the fp8 value widened
+exactly | once per key: the score times `k_sf_j` before the softmax
+step; the softmax weight times `v_sf_j` before the bf16 rounding of the
+PV operand; the normaliser adds the unscaled weights |
+
+The products stay the bf16 class's bf16 MMAs with fp32 accumulation. The
+kernels are a `kv_fmt` variant of the row body with a conversion stage
+(TMA stages the raw bytes, six warps convert them into the bf16 ring);
+the value scale is applied in one place, `fixup.finish`.
+`fingerprint(<wrapper>, head_dim=, causal=, kv_dtype=[,
+use_token_head_sf=True])` names a class. A paged NVFP4 cache's V block
+scales have two layouts the bytes cannot tell apart, so the caller
+states one with the keyword-only `plan(v_sf_swizzled=)`.
+
+**Unchanged for bf16.** The bf16 class, its terms and every fingerprint
+`main` pins are unchanged, and `main`'s suites pass unmodified. The bf16
+outputs and LSEs are bit-identical to `main`'s on B300 and GB300: 618
+eager digests (both mask modes, custom masks, key ranges, sliding
+windows, small pages and the gather body; LSE, sinks) and 186 graph-mode
+replays. The bf16 kernels take a value scale and two placeholder scale
+operands they ignore, so their SASS is not byte-identical to `main`'s.
+Their timing is unchanged: against `main` on B300, 60 bf16 shapes
+(prefill, masked prefill, decode, page sizes 1 to 16, GQA groups 2 to
+16, three head dims) run within noise, median time ratios 0.996 to
+1.012.
+
+**Composition with what `main` gained while this PR was open.** Each was
+merged as the union of the two changes, with no kernel design.
+
+- *Non-causal mode (#9285), LSE output and sinks (#9683).* All five
+low-bit classes have both modes and both members. No value scale enters
+`(m, l)`; with sinks `v_scale` multiplies the output once, after the
+sink's normaliser.
+- *CUDA graphs and serving call shapes (#9747, #10178).* All five
+classes run under `use_cuda_graph=True` with the bits of an eager call.
+The KV dtype and scale layout are frozen at the first plan. The
+per-tensor `k_scale` / `v_scale` are launch constants, as `sm_scale` is
+on `main`: a later `run()` with another value raises instead of
+replaying the old one.
+- *Small-page load path and the gather decode body (#9796).* Both are
+bf16-only. A low-bit kernel keeps its own load path at every page size
+(raw bytes staged, then converted into the ring) and a low-bit plan is
+always the row body. Page sizes 1 and 4 give the bits of page 16.
+- *Custom masks and key ranges (#9750).* bf16-KV classes only. With a
+low-bit cache, `custom_mask` / `packed_custom_mask` and the ranges
+wrapper raise `BatchInvariantUnsupportedError` at plan time, eagerly and
+under graphs, before anything is written; a refused replan keeps the
+last plan.
+- *Sliding-window value rows (#10228, #10257).* The V rows before a
+unit's first visible key are zeroed in the bf16 ring after the
+conversion stage, so a NaN code or scale in a page before the window
+reaches no output, for all low-bit formats.
+
+Receipts: 33 class and 150 member fingerprints, pinned and unchanged by
+the merges and by the review fixes. The low-bit eager outputs are
+bit-identical to the previously pushed head `5d461e030` (405 digests per
+platform, plus 150 under sliding windows).
+
+**Review fixes.** Each warpgroup of a low-bit kernel asks for one
+register count (no output bit changes); NVFP4 storage dtypes are checked
+before the byte views; an output or workspace sharing bytes with a scale
+tensor raises; `workspace_size(kv_data_type=)` sizes the low-bit plan.
+The bf16 class's `sm_scale` rule is `main`'s (a nonzero constant); the
+low-bit classes require a normal constant.
+
+**Performance** (B300, speed relative to the bf16 batch-invariant class
+on the same shapes; eager plans, measured before the last merges of
+`main`, outputs bit-identical since; graph-mode low-bit wrappers not
+measured):
+
+| KV format, head dim | prefill | decode |
+|---|---|---|
+| e4m3, 64 | 0.74x-0.93x | 0.77x-1.00x |
+| e4m3, 128 | 0.71x-0.92x | 0.85x-1.13x |
+| e4m3, 256 | 0.47x-0.63x | 0.47x-0.72x |
+| NVFP4, 64 / 128 | 0.47x-0.71x | 0.40x-0.82x |
+| NVFP4, 256 | 0.32x-0.45x | 0.33x-0.56x |
+
+e5m2 equals e4m3 within noise. Against the non-invariant `fa2` fp8-KV
+path, e4m3 at head dim 128 runs prefill at 2.35x-2.94x and decode at
+0.93x-1.20x.
+
+**Known limits.** Low-bit caches run the row body only (no Swaps or
+gather decode body, no paired placement, no split placement at small
+pages) and have no custom masks or key ranges. Per-tensor scales cannot
+change under one graph-mode wrapper. An fp8 query is refused. A trainer
+reproduces a rollout by calling the same class on the same bytes and
+scales.
+
+## 🔍 Related Issues
+
+Follows #8590 (the attention class) and #8361 (the mode); composes with
+#9285, #9683, #9747, #10178, #9796, #9750 and #10228.
+
+## 🚀 Pull Request Checklist
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [x] I have run the hooks manually with `pre-commit run --files
+<changed files>` and fixed any reported issues.
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed. Bitwise oracles: each
+low-bit class with unit value scales equals the bf16 class over its
+exact leaves (output, LSE, sinks, both modes, short windows); every
+finite fp8 and NVFP4 code; the CPU specification for the token-head
+classes; graph replays equal to an eager wrapper. Then the bf16 suite's
+invariances and every refusal.
+- [x] All tests are passing, CuTe DSL 4.8.1, passed / total. Head
+`c415949de` (merged with `main` at #10257). The table is the run on
+`4688d3fa4`; the one commit after it changes one test file, and
+`..._lowbit_kv.py` was re-run on `c415949de`:
+
+  | suite | SM103, B300 | SM103, GB300 |
+  |---|---|---|
+| `test_batch_invariant_attention.py` (`main`'s: eager, LSE, sinks,
+masks, windows, CUDA graphs) | 604 / 607, 3 skipped | 604 / 607, 3
+skipped |
+| `..._call_shape.py`, `..._gather.py`, `..._ranges.py`,
+`..._spec_verify.py` (`main`'s) | 610 / 611, 1 skipped | 610 / 611, 1
+skipped |
+  | `..._lowbit_kv.py` | 149 / 149 | 149 / 149 |
+  | `..._token_head_sf.py` | 91 / 91 | 91 / 91 |
+  | `..._lowbit_noncausal.py` | 107 / 107 | 107 / 107 |
+  | `..._lowbit_members.py` | 54 / 54 | 54 / 54 |
+  | `..._lowbit_graph.py` | 86 / 86 | 86 / 86 |
+| `..._lowbit_keysets.py` (new: low-bit x masks / ranges refusals) | 18
+/ 18 | 18 / 18 |
+| `tests/batch_invariant/` without the Lean steps | 111 passed, 21
+skipped | 111 passed, 21 skipped |
+| Lean: regenerated cases, `lake build`, conformance, axioms | 11 / 11
+with `lake` | not run (no toolchain) |
+| `tests/cpu/gemm/test_batch_invariant_jit_cache.py` | 11 / 11 | 11 / 11
+|
+
+On both platforms the low-bit outputs are bit-identical to `5d461e030`
+and all 288 attention fingerprints are unchanged. The tree before the
+last merge (`22af2bb14`, `main` at #9750) passed the same suites and bit
+gates on both.
+
+SM100, GB200: not run on this head yet (the cluster did not complete a
+session after its maintenance window); the head `c97e07d77` (before the
+merges with #9796, #9750 and #10228) passed there.
+
+SM107 (Vera Rubin NVL72): not run on this head outside CI. The head
+`0782be064`, before the merge with #9747, passed there.
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---------
+
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+Co-authored-by: mingyangw <35635157+saltyminty@users.noreply.github.com>
+
+### [13d8688](https://github.com/flashinfer-ai/flashinfer/commit/13d86882860f431c147ed4904725496cb72e41dd)
+
+- **作者**: Jimmy Zhou
+- **时间**: 2026-12-03T23:15:11Z
+- **提交信息**: fix(jit): wait for a concurrent artifact download instead of timing out (#9851)
+
+## 📌 Description
+
+When several processes need the same cubin artifact that is not cached
+yet, all but one of them can fail with an empty result. For the
+trtllm-gen fused-MoE module this surfaces as `AssertionError:
+flashinferMetaInfo.h not found`.
+
+**Problem.** `download_file()` lets one process download a file under a
+file lock. The others wait on that lock, but only for 30 s
+(`lock_timeout=30`). After that they log `Failed to acquire lock` and
+return. `get_artifact()` then reads a file that does not exist yet and
+returns `b""`. In the two CI failures we traced, the header download
+took 104 s and 170 s. Every waiting process gave up at 30 s and failed,
+while the first process finished the download a minute or two later.
+Multi-GPU serving that JIT-builds the module on first use with a cold
+cache can hit the same thing.
+
+The publish itself is already atomic (temp file + `os.replace` under the
+lock), so the fix is only about how long waiters wait.
+
+**Fix.** Wait long enough for a concurrent download, but not forever.
+`lock_timeout` now defaults to `None`, resolved at call time to
+`DOWNLOAD_LOCK_TIMEOUT_SECONDS = 900`: about 5x the slowest download we
+traced. A waiter blocks until the downloading process publishes the file
+or releases the lock. Once it gets the lock it already verifies the
+checksum and reuses the file instead of downloading again. A dead holder
+releases the lock through the OS. A holder that is alive but stuck, for
+example on a stalled network filesystem or in another job sharing the
+cache directory, now ends in the existing `Failed to acquire lock` error
+after 900 s instead of hanging the waiter. Callers can still pass a
+negative value to wait indefinitely.
+
+**Test.** In `tests/infra/test_artifacts.py`:
+- `test_get_artifact_waits_for_slow_concurrent_download` holds one
+download mid-flight and checks that a concurrent cache miss gets the
+file instead of empty bytes. It fails before the fix.
+- `test_get_artifact_lock_wait_is_bounded` keeps the holder stuck past a
+shrunk lock timeout and checks that the waiter returns empty bytes
+within the bound instead of hanging.
+- `test_download_lock_timeout_default_is_bounded` checks the default is
+finite.
+
+All 27 tests in the file pass on CPU.
+
+## 🔍 Related Issues
+
+Fixes the intermittent
+`tests/utils/test_gen_module_symlink_race_condition.py::test_gen_fused_moe_symlink_race_condition`
+failure. The same code path exists in v0.7.5.
+
+## 🚀 Pull Request Checklist
+
+- [x] Pre-commit hooks pass.
+- [x] `tests/infra/test_artifacts.py` passes (25 tests, CPU).
+- [ ] Scoped CI including the GPU race test.
+
+## Reviewer Notes
+
+Behavior change: waiters now wait up to 900 s for a concurrent download
+(was 30 s), then fail as before. The three other callers that rely on
+the default (`artifacts.py` x2, `attention/cute_dsl/fmha.py`) get the
+same change. Cherry-pick candidate for v0.7.6.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+* Artifact downloads now wait up to 15 minutes by default for another
+request to finish downloading the same artifact, instead of timing out
+after 30 seconds. Concurrent requests can reuse the completed download,
+reducing failures when downloads take longer than expected.
+* A negative lock timeout now allows waiting indefinitely for another
+download to finish.
+* **Tests**
+* Added coverage for concurrent artifact requests, download-lock
+timeouts, cache reuse, and the default wait duration.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: Vincent <34876120+Vinnie6167@users.noreply.github.com>
+
+### [b7ab4fb](https://github.com/flashinfer-ai/flashinfer/commit/b7ab4fb2da772ac88c8283c65bfd354dc494afe7)
+
+- **作者**: losewayy
+- **时间**: 2026-12-03T23:15:02Z
+- **提交信息**: fix(autotuner): retire group-rejected winners before serving (#9317)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+When ranks disagree on the final autotuned selection, `choose_one()`
+falls back to the default on every rank, yet any winner published
+earlier for that bucket stays in the cache. A later serving lookup can
+then use the rejected winner on one rank and the default on another.
+
+When the ranks fall back, retire the affected cache entries. For a
+rejected bucket, serving skips rejected entries even if their files
+survive a reload. This does not affect unrelated single-process tuning.
+If the ranks agree on a later tune, clear the rejection for the
+requested bucket. Publishing a new winner in another bucket clears only
+that winner’s own marker. Serving still performs no collectives.
+
+## 🔍 Related Issues
+
+Follow-up to the [post-tuning cache handoff
+finding](https://github.com/flashinfer-ai/flashinfer/pull/9144#discussion_r4505526568).
+
+## 🚀 Pull Request Checklist
+
+Thank you for contributing to FlashInfer! Before we review your pull
+request, please make sure the following items are complete.
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+> If you are unsure about how to set up `pre-commit`, see [the
+pre-commit documentation](https://pre-commit.com/).
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+Reason: <!-- e.g. cross-cutting change to shared infrastructure -->
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust):
+`tests/cpu/autotuner/test_autotuner_distributed.py
+tests/autotuner/test_autotuner_core.py`
+
+Verified locally with CPU tensors and 2- and 4-process Gloo groups
+across `test_autotuner_distributed.py` and the rejection checks in
+`test_autotuner_core.py`, including managed-cache reload, runner-hash
+alias retirement, and re-tuning a rejected bucket. Native multi-GPU
+serving was not run locally.
+
+## 🔬 Experimental Track
+
+<!-- Only for PRs submitted under the experimental policy
+(CONTRIBUTING.md → "Experimental APIs and Backends").
+     Leave this section untouched for normal PRs. -->
+
+- [ ] This PR is **experimental**: it adds or changes code under
+`flashinfer/experimental/` and/or an `@flashinfer_experimental_api`.
+Tracking issue: #
+- [ ] The tracking issue names an owner, the reason for the experimental
+path, and a graduation plan with a target release.
+- [ ] Core changes are limited to a thin entry point (signature, shared
+validation, feature-gate check, backend selection, handoff).
+- [ ] Tests live in `tests/experimental/` and were validated on the
+intended hardware; a runnable example is included.
+- [ ] Nothing is registered in `flashinfer/aot.py`, and no experimental
+backend is reachable from `backend="auto"` without
+`FLASHINFER_ALLOW_EXPERIMENTAL_AUTO_BACKENDS=1`. (Calling an
+`@flashinfer_experimental_api` or naming a backend explicitly is itself
+the opt-in and needs no environment variable.)
+- [ ] **Test scope declared below.** The experimental CI lane runs
+exactly these targets, so keep them as narrow as the change allows.
+
+<!-- Required for experimental PRs. Replace the commented lines below
+with your targets.
+Do not delete the fence or change its `experimental-tests` tag — the
+experimental-track
+watcher reads it verbatim to decide which targets to ask CI for. -->
+
+```experimental-tests
+# One target per line: a directory or a file. (A pytest ::selector is not
+# supported -- the sharding runner cannot consume one.) Must be under
+# tests/experimental/ and must exist. Delete these comment lines and add yours, e.g.
+#
+#   tests/experimental/test_my_backend.py
+#   tests/experimental/my_backend/
+#
+# Declaring the whole tree (tests/experimental/) is allowed but means every
+# experimental PR pays for every other feature's tests, in every matrix cell.
+```
+
+## Reviewer Notes
+
+A later tune can profile a rejected bucket again, and agreed winners
+remain reusable.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+* Distributed tuning now handles disagreements about cached selections
+more reliably, allowing affected profiles to be retuned while keeping
+unaffected bucket profiles available.
+* Lookups no longer use a cached selection from another bucket when the
+requested bucket’s selection has been rejected.
+* Profiles that are successfully tuned or confirmed by the group can be
+used in subsequent lookups, and clearing the cache resets related
+selection state.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+### [4e04d0d](https://github.com/flashinfer-ai/flashinfer/commit/4e04d0d1985f49f3409f1705fb3905cb97c9c8c6)
+
+- **作者**: Yuxian Qiu
+- **时间**: 2026-12-03T23:12:13Z
+- **提交信息**: fix(prims-ts): support the CUTLASS DSL 4.9 tree-walking Task API in attention kernels (#9647)
+
+<!-- .github/pull_request_template.md -->
+
+## 📌 Description
+
+CUTLASS DSL 4.9 (public pre-release `nvidia-cutlass-dsl==4.9.0.dev1`)
+replaces the captured HEAD/LOOP/TAIL task body with a tree-walking
+`Task`: `Task._run_task_body_impl` and `_run_task_body_persistent` are
+gone, the body is walked from `Task._run_selected_body`, persistence and
+tile skipping become schedule nodes, `StageInfo` no longer carries
+`task_cache`, resources no longer record `consumer_work_stage`, and
+`MemoryResource.initialize_runtime_state_internal` drops its
+`captured_schedule` argument. The 4.9 frontend also rejects calls to
+memoized user functions inside staged control flow, and reads of
+attributes first assigned inside a traced branch. PrimTS context/decode
+FMHA and MLA decode therefore fail to trace on 4.9.
+
+This PR detects the Task API once at import (`TS_TREE_WALKING_TASK` in
+`prims_ts/device/task.py`) and keeps the 4.8 path unchanged. On the
+tree-walking API:
+
+- `TaskCacheStageInfoMixin` restores `StageInfo.task_cache`, the
+HEAD/TAIL loop state that older tasks reported outside the K loop, and
+per-work-tile `begin_work_tile` / `end_work_tile` hooks. It reads the
+first domain loop's bounds from the schedule when building stage info
+and keeps no runtime value on the task, which the tree walker would
+thread through its staged loops.
+- `consumer_work_stage()` reads the claimed stage from the consumer wait
+cursor.
+- `runtime_domain_end()` routes static decode and 1-CTA MLA loop ends
+through each task's `resolve_domain`, including the flattened per-stage
+conversion/transform loops (`domain_scale`).
+- Resource runtime initialization omits `captured_schedule`.
+- 2-CTA MLA runs every launch shape, static or CLC, through the
+queue-driven work-tile loop (`work_tile_region`), including the NVFP4
+combined K/V load, and drains output TMA stores in `_drain` for both the
+output TMA task and staged BF16 output.
+- Decode keeps the 4.8 per-tile behaviour of the removed overrides:
+packed-Q bounds refresh, the attention-sink barrier, which tasks without
+`skip_if` reach only on tiles the work queue does not skip (the
+predicate from #9693), and the compact runtime split-KV coordinate
+mapping for the initial work tile.
+
+On both APIs:
+
+- VC-Attention mean-step caches get typed initial values in
+`TmemOResource.__init__`.
+- The memoized `is_rubin_cute_dsl_available()` probe is evaluated once,
+when `device/packing.py` is imported. The NVFP4 converter helpers
+(`has_packed_e4m3_e2m1_mul`, MLA's `is_sm107_target`) and
+`common/hardware.is_sm107_compile_target` read that value, because they
+are evaluated while tracing task bodies. `common/hardware.py` imports it
+inside the function, so host modules still load without the CuTe DSL.
+
+Commits: (1) context/decode compatibility (David Clark); (2) MLA task
+scheduling; (3) newer task sites; (4) sites present only on `main`; (5)
+VC-Attention cache initial values; (6) Rubin probe in the NVFP4 helpers;
+(7) a ruff B905 fix in `device/task.py`; (8) the Rubin probe for
+`common/hardware.py` (only on `main`); (9) MLA tests that read task
+schedules from either Task API; (10) the DeepSeek-V4.1 host fixture,
+which must define the compatibility mixin that (2) adds to the 1-CTA MLA
+task; (11) reading the domain-loop bounds from the schedule instead of
+caching them on the task; (12) restoring `@pytest.mark.arch_blackwell`
+on two Sage reference tests; (13) applying #9693's attention-sink
+barrier predicate in the 4.9 `_end_work_tile` hook; (14) reading the
+claimed raw stage through `consumer_work_stage()` in the D512 fast SMEM
+NVFP4 transform that #9771 added; (15) keeping the optional visible-K
+end that #9846 added to the 2-CTA MLA work tile on the non-persistent
+next tile, which the 4.9 work-tile loop carries; (16) dropping the
+leading underscore from the names this PR adds that are not CuTe DSL
+hooks, per `docs/code_structure.md`. Before (11), with a runtime loop
+end, the cached value failed DSL 4.9 IR verification ("operand does not
+dominate this use") for VC-Attention FP8 Q/K context kernels with a
+partial K/V tile on SM100. TensorRT-LLM vendors this code; its consumer
+PR is NVIDIA/TensorRT-LLM#21151.
+
+Scope: this covers the attention kernels under
+`flashinfer/attention/prims_ts`. The batched GEMM/MoE kernels under
+`flashinfer/prims_ts/batched_gemm` also fail on 4.9, in their own
+source:
+
+- Proxy resources use generic `ProducerWork`, which the tree-walking
+runtime rejects.
+- `mixed_cga_ts.py` calls the removed `_run_task_body_*`.
+- `smem_misc_resources.py` calls the removed
+`_get_consumer_var_from_ts`.
+
+They are not changed here. Neither is the QK-MXFP8 context schedule
+(#7509). It acquires the peer S slot before writing scale factors to
+that slot's TMEM tail and then acquires it again, which 4.9's schedule
+verifier rejects as an acquire/commit imbalance.
+
+This PR was prepared with AI assistance (Claude Code) and reviewed by
+the author.
+
+## 🔍 Related Issues
+
+- NVIDIA/TensorRT-LLM#21151
+- #9806 (merged) fixed
+`tests/experimental/test_deepseek_v41_defaults_cpu.py` (#9803); this
+head includes it.
+- #9982 (merged) moved the PrimTS attention code into `variants/`; this
+head is ported onto it.
+
+## 🚀 Pull Request Checklist
+
+### ✅ Pre-commit Checks
+
+- [x] I have installed `pre-commit` by running `pip install pre-commit`
+(or used your preferred method).
+- [ ] I have installed the hooks with `pre-commit install`.
+- [ ] I have run the hooks manually with `pre-commit run --all-files`
+and fixed any reported issues.
+
+The hooks ran on every file this PR changes (`pre-commit run --from-ref
+<base> --to-ref HEAD`) and pass.
+
+## 🧪 Tests
+
+- [x] Tests have been added or updated as needed.
+- [ ] All tests are passing (`unittest`, etc.).
+- [ ] This PR requires **full-scope** CI, not targeted tests (expensive;
+justify below).
+
+Suggested CI test targets (optional; paths under `tests/`,
+whitespace-separated — a starting
+point for `@flashinfer-bot run <targets>` / `/bot run <targets>`,
+reviewers may adjust): `tests/attention/test_attention_ts_decode.py
+tests/attention/test_attention_ts_decode_mixed_precision.py
+tests/attention/test_attention_ts_context.py
+tests/attention/test_attention_ts_context_sage.py
+tests/attention/test_attention_ts_sage.py
+tests/attention/test_attention_ts_mla_decode.py
+tests/attention/test_attention_ts_mla_cp.py
+tests/attention/test_attention_ts_sparse_mla.py
+tests/attention/test_attention_ts_block_sparse.py
+tests/attention/test_attention_ts_features.py
+tests/attention/test_attention_ts_vc.py
+tests/attention/test_attention_ts_q_token_kv_block_sparse_metadata.py
+tests/attention/test_attention_ts_context_dense_kv_domain.py
+tests/experimental/test_deepseek_v41_defaults_cpu.py
+tests/experimental/test_deepseek_v41_decode.py
+tests/jit/test_prims_ts_mla_prebuild.py`
+
+No tests were added: existing PrimTS tests cover these paths once they
+run under DSL 4.9. Two MLA tests are updated to read either Task API,
+and one host fixture is updated for the new mixin. Unless CI overrides
+the DSL version, `nvidia-cutlass-dsl>=4.8.0` resolves to a 4.8 release
+(pip skips the 4.9 pre-release), so CI exercises the 4.8 path.
+
+### Validation
+
+B300 (SM103), NGC PyTorch 26.09 dev container (PyTorch
+2.14.0a0+b2c75dd062.nv26.09, Python 3.12), this branch on `PYTHONPATH`,
+with the public `nvidia-cutlass-dsl` 4.9.0.dev1 and 4.8.0. Targeted `-k`
+selections from the PrimTS suites:
+
+| File | `-k` selection | DSL 4.9.0.dev1 | DSL 4.8.0 |
+|---|---|---|---|
+| `test_attention_ts_decode.py` | `runtime_split or sink or
+window_grouped or persistent_d256 or packed_q or standalone_graph or
+(nvfp4 and not mixed_precision) or (mixed_precision and nvfp4kv and
+kv2048 and b4)` | 140 passed, 6 skipped | 140 passed, 6 skipped |
+| `test_attention_ts_context.py` | `packed_dense or
+variable_window_graph or paged_graph_replay or
+d256_paged_dense_persistent` | 10 passed | 10 passed |
+| `test_attention_ts_context_sage.py` | `matches or prepared or
+cold_compile` | 9 passed, 3 skipped | 9 passed, 3 skipped |
+| `test_attention_ts_sage.py` | `matches or prepared` | 16 passed, 7
+skipped | 16 passed, 7 skipped |
+| `test_attention_ts_mla_decode.py` | `nvfp4 or 2cta or packed_q or
+graph_reloads` | 42 passed | 42 passed |
+| `test_attention_ts_sparse_mla.py` | `d576 or nvfp4 or native_graph` |
+131 passed | 131 passed |
+| `test_attention_ts_block_sparse.py` | `graph` | 8 passed | 8 passed |
+
+The suite first ran at commit (5). On 4.9 that run failed 48 NVFP4
+sparse-MLA cases with `BOUNDARY_MEMOIZED_IN_STAGED_CF`, which commits
+(6) and (8) fix; the table counts them as passed from the rerun below.
+After (6) and (8):
+
+- The 48 cases pass on 4.9, and one case per affected test function (8)
+passes on 4.8.0.
+- The decode `nvfp4 and not mixed_precision` selection passes on both
+DSLs (38 each).
+
+Commit (7) only adds `strict=True` to a `zip` whose lengths are already
+checked equal.
+
+Host-side sweep: I ran the 73 PrimTS-related test files (attention,
+batched GEMM/MoE, DeepSeek-V4.1 host fixtures, PrimTS JIT) on an A40,
+where kernel tests skip, against both this branch and `main`. `main`
+cannot collect the attention tests on 4.9, so `main` on 4.8.0 is the
+baseline:
+
+- On 4.8.0, this branch fails exactly the 9 tests `main` fails:
+`test_moe_runner_ffi_tensors`, and three decode tests that fail on this
+non-Blackwell GPU.
+- On 4.9 it fails 10 more, all in the batched GEMM/MoE family described
+above. The two MLA tests fixed by (9) failed here before that commit;
+with (9) and (10), `test_attention_ts_mla_decode.py` and
+`test_deepseek_v41_defaults_cpu.py` pass in full on both DSLs.
+
+At commit (11), DSL 4.9.0.dev1, the same selections: 356 passed, 16
+skipped on B300 and 366 passed, 6 skipped on B200 (SM100, where some
+Sage cases that skip on SM103 run). Commit (11) changes only
+tree-walking code, so the 4.8.0 counts above still apply. TensorRT-LLM's
+VSA, sparse-MLA, and attention-backend tests (NVIDIA/TensorRT-LLM#21151)
+also pass on B200: on 4.9.0.dev1 at (11), and on 4.8.0 before (11). On
+4.9, two VC-Attention backend cases failed before (11).
+
+**At the head (9e569923).** `main` merged #9806 and #9982, which moved
+PrimTS attention into one folder per feature. The branch is the same 15
+commits ported onto `main` 363fb9f7, plus (16). Each commit adds and
+removes the same lines as before, apart from imports and #9982's
+renames. Exceptions: (6) and (8) read one import-time probe in
+`device/packing.py`, and (16) is the naming change. On B300, same
+container:
+
+| File | DSL 4.9.0.dev1 (whole file) | DSL 4.8.0 |
+|---|---|---|
+| `test_attention_ts_decode.py` | 648 passed | 110 passed (decode
+selection above, plus `d512`) |
+| `test_attention_ts_decode_mixed_precision.py -k "nvfp4kv and kv2048
+and b4"` | 57 passed, 6 skipped | 57 passed, 6 skipped |
+| `test_attention_ts_context.py` | 397 passed, 6 failed (QK-MXFP8,
+below) | 10 passed (selection) |
+| `test_attention_ts_context_sage.py`, `test_attention_ts_sage.py` | 58
+passed, 14 skipped | 25 passed, 10 skipped (selections) |
+| `test_attention_ts_mla_decode.py` | 199 passed | 42 passed (selection)
+|
+| `test_attention_ts_sparse_mla.py` | 213 passed | 132 passed
+(selection) |
+| `test_attention_ts_block_sparse.py` | 241 passed, 1 skipped | 8 passed
+(selection) |
+| `test_attention_ts_mla_cp.py` | 7 passed | 7 passed |
+| `test_attention_ts_features.py` | 21 passed | 21 passed |
+| `test_attention_ts_q_token_kv_block_sparse_metadata.py` | 321 passed |
+|
+| `test_attention_ts_vc.py` | 33 passed, 4 skipped | |
+| `test_attention_ts_context_dense_kv_domain.py` | 1 passed | |
+| `tests/experimental/test_deepseek_v41_{decode,cache,defaults_cpu}.py`
+| 260 passed, 47 skipped | 127 passed, 47 skipped (`decode`, `cache`) |
+| `tests/jit/test_prims_ts_mla_prebuild.py` | 7 passed | |
+
+The six context failures are the QK-MXFP8 cases from #7509. On 4.9,
+`test_attention_ts_context_mxfp8_qk_plan_contract` fails to compile: the
+DSL rejects the MMA task with "per-iteration imbalance — acquire vs
+commit (2 vs 1)" on `tmem_sp0`/`tmem_sp1`. The MXFP8 QK step also
+acquires the peer S slot, whose TMEM tail holds its scale factors, and
+the slot's own acquire then repeats that acquire. The previous head
+ab265d56 fails the same way; see Scope. On 4.8, the plan contract passes
+on this branch and on `main`. The five accuracy cases build their
+`mxfp8_quantize` reference from the installed `flashinfer/data` JIT
+sources, so they error the same way on `main` when run from a source
+tree.
+
+On an A40, `tests/cpu/prims_ts` fails the same MoE and batched GEMM
+tests as `main` on both DSLs (6 on 4.8.0, 89 on 4.9.0.dev1). The rest
+pass, including `test_prims_ts_import_isolation.py` on 4.8.0. On
+4.9.0.dev1, one isolation test fails on this branch and on `main` alike:
+`test_prims_ts_bootstrap_scopes_work_tile_info_customization`.
+
+**At ab265d56 (on `main` 4d5a6ce3, before #9982).** The branch was
+rebased onto `main` at 4d5a6ce3. Commits (14) and (15) port code that
+`main` added since the previous base:
+
+- (14): #9771's D512 fast SMEM NVFP4 transform read
+`consumer_work_stage` directly. DSL 4.9 never writes that field, so the
+transform always used stage 0. On 4.9 before (14),
+`test_attention_ts_decode_nvfp4_d512_even_odd_order_opt_in[True-64-8-overrides1]`
+produced wrong output.
+- (15): #9846 added an optional `k_visible_end` field to the 2-CTA MLA
+work tile, and the non-persistent next tile from (2) left it out. The
+4.9 work-tile loop rejects a carried tile whose fields change
+(`PHASE_ASSIGN_PYTHON_TO_TRACKED`). On 4.9 before (15), 27 2-CTA MLA
+decode cases, 5 MLA CP cases and the warm-up process in
+`test_public_attention_disk_cache_in_fresh_processes` failed to trace.
+
+On B300:
+
+| Run | DSL 4.9.0.dev1 | DSL 4.8.0 |
+|---|---|---|
+| The seven selections above | 306 passed, 10 skipped | 306 passed, 10
+skipped |
+| `test_attention_ts_decode_mixed_precision.py -k "nvfp4kv and kv2048
+and b4"` | 57 passed, 6 skipped | 57 passed, 6 skipped |
+| `test_attention_ts_decode.py -k d512` (#9771) | 14 passed | 14 passed
+|
+| Decode tests added on `main`: `-k "whole_tile_nvfp4 or
+fp8_q128_streamed_swaps_causal or large_grouped_nvfp4_grid or
+final_statistics or kv_tile_needs_right_mask"` | 15 passed | 15 passed |
+| `test_attention_ts_features.py` | 21 passed | 21 passed |
+| `test_attention_ts_q_token_kv_block_sparse_metadata.py` | 321 passed |
+321 passed |
+| `test_attention_ts_mla_cp.py` | 7 passed | 7 passed |
+| `test_deepseek_v41_defaults_cpu.py`, `test_deepseek_v41_cache.py` |
+166 passed, 1 skipped, 8 failed | 166 passed, 1 skipped, 8 failed |
+
+`main` moved the decode selection's mixed-precision cases into
+`test_attention_ts_decode_mixed_precision.py`, so the decode selection
+now counts 90. The 8 DeepSeek-V4.1 failures are
+`test_native_task_cache_refreshes_for_each_work_tile`, which also fails
+on `main` (#9803, #9806).
+
+At the previous head (4c2e24eb, on `main` b966a5b2 with #9693 and
+#9641), commit (13) carried #9693's predicate to 4.9. Before (13), the
+uniform-Q case of #9693's
+`test_attention_ts_decode_persistent_sinks_skip_inactive_requests` hung
+on 4.9 and was killed after 480 s. `test_attention_ts_vc.py -k int8`
+(VC-Attention INT8 Q/K context) passed on B200 with both DSLs before
+that rebase, 4 passed each; later commits do not change VC-Attention
+code. Across five shapes, 1-CTA MLA decode on 4.9 ranges from 0.2 %
+slower to 2.9 % faster than on 4.8.0
+([details](https://github.com/flashinfer-ai/flashinfer/pull/9647#discussion_r4642497385)).
+With the persistent CLC 1-CTA scheduler on 4.9, refreshing the per-tile
+KV cache once instead of three times compiles to byte-identical kernels
+([details](https://github.com/flashinfer-ai/flashinfer/pull/9647#discussion_r4678401761)).
+
+Not run: SM107, and on 4.8.0 the full versions of the files run above as
+`-k` selections.
+
+## Reviewer Notes
+
+The 4.9 branches are gated on `TS_TREE_WALKING_TASK`; the import-time
+probe changes apply to every DSL version but only move when the probe
+runs.
+
+The commits are the reviewed series ported onto #9982's layout one by
+one (each keeps its message and author); for each, the lines it adds and
+removes match the original's apart from import lines and the renames
+#9982 made. Deviations: (6) and (8) share one probe in
+`device/packing.py` instead of three module-level copies, because
+`common/` must not import the CuTe DSL at module level; (16) applies
+#9982's naming rule.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+* Improved compatibility for attention and decode operations across
+supported task-scheduling interfaces.
+* Corrected work-tile handling for static and persistent launches,
+including dynamic bounds, skipped tiles, and per-tile processing.
+* Improved consumer-stage tracking and resource initialization across
+scheduling modes.
+  * Improved scheduling consistency for multi-tile decode workloads.
+
+* **Tests**
+* Updated scheduling checks to support legacy and tree-based task
+representations.
+  * Improved prerequisite detection for scheduling-related tests.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Signed-off-by: Yuxian Qiu <142763828+yuxianq@users.noreply.github.com>
+Co-authored-by: David Clark <daclark@nvidia.com>
+Co-authored-by: Vincent <34876120+Vinnie6167@users.noreply.github.com>
+
+### [c764a4e](https://github.com/flashinfer-ai/flashinfer/commit/c764a4e33013106524b55b49cf3e7dab9f3792ba)
+
+- **作者**: Bandham Manikanta
+- **时间**: 2026-12-03T23:09:34Z
+- **提交信息**: fix(prefill): double-buffer pinned workspace buffer to eliminate async H2D race (#6533) (#7157)
+
+## Description
+Fixes #6533.
+
+In `BatchPrefillWithPagedKVCacheWrapper` and
+`BatchPrefillWithRaggedKVCacheWrapper`, `plan()` serializes metadata
+into a single pinned host memory buffer and launches an asynchronous H2D
+copy (`cudaMemcpyAsync`) on the current device stream.
+
+Because host execution returns immediately without waiting, calling
+`plan()` again while the previous copy is still in flight on the GPU
+stream overwrites the pinned host buffer in place. The GPU then reads
+the overwritten metadata, causing silent numerical corruption or
+`cudaErrorIllegalAddress`.
+
+Stream synchronization (`torch.cuda.synchronize()`) is avoided because
+it introduces a ~15–20 µs host stall per `plan()` call and breaks
+CPU-GPU pipelining. Instead, double-buffering with lazy `event.query()`
+keeps execution fully asynchronous with zero host stalls, requiring only
+8MB of additional host pinned memory.
+
+## Changes
+- **Double-buffered pinned host workspace:** Pre-allocate 2 pinned host
+buffers (`_pin_memory_int_workspace_buffers`) and 2 timing-disabled CUDA
+events per wrapper.
+- **Lazy event synchronization:** Ping-pong between slots using
+`event.query()` as a zero-wait fast path. Only synchronizes if the GPU
+is still actively copying that specific slot from two steps ago.
+- **Multi-GPU & reset safety:** Bind events to `self.device` and record
+on `torch.cuda.current_stream(self.device)`. Drain in-flight copies
+before reallocating in `reset_workspace_buffer()`.
+- **Deallocation safety:** Synchronize pending copy events in `__del__`
+to ensure in-flight copies complete before pinned memory is released if
+a wrapper is garbage-collected.
+- **Regression test:** Added
+`tests/attention/test_batch_prefill_plan_race.py` covering overlapping
+plan execution and wrapper deallocation.
+
+## Verification
+Tested on an NVIDIA A100-PCIE-40GB across rapid alternating `plan()`
+calls and wrapper deallocation:
+- **Before fix (single buffer):** 5/5 runs failed. The GPU read
+overwritten page metadata, triggering `cudaErrorIllegalAddress` or
+corrupting attention output (`max absolute difference: 2.046`).
+- **After fix (double buffered + __del__):** Both `replan` and `reuse`
+scenarios passed bit-for-bit (`max absolute difference: 0.000`) with
+zero host latency penalty.
+- `ruff check` and `ruff format` pass cleanly.
+
+<details>
+<summary>Minimal Reproduction Script</summary>
+
+```python
+import torch
+
+try:
+    import cutlass.cute as cute
+    if not hasattr(cute, "FastDivmodDivisorV2") and hasattr(cute, "FastDivmodDivisor"):
+        cute.FastDivmodDivisorV2 = cute.FastDivmodDivisor
+except ImportError:
+    pass
+
+from flashinfer import BatchPrefillWithPagedKVCacheWrapper
+
+dev = torch.device("cuda:0")
+num_qo_heads, num_kv_heads, head_dim, page_size = 16, 8, 128, 16
+num_pages = 2048
+kv_cache = torch.randn(num_pages, 2, page_size, num_kv_heads, head_dim, dtype=torch.float16, device=dev)
+
+def make_batch(batch, q_len, kv_len, page_offset=0):
+    pages_per_req = (kv_len + page_size - 1) // page_size
+    qo_indptr = torch.arange(batch + 1, dtype=torch.int32) * q_len
+    kv_indptr = torch.arange(batch + 1, dtype=torch.int32) * pages_per_req
+    kv_indices = (torch.arange(batch * pages_per_req, dtype=torch.int32) + page_offset) % num_pages
+    last_page_len = torch.full((batch,), (kv_len - 1) % page_size + 1, dtype=torch.int32)
+    q = torch.randn(batch * q_len, num_qo_heads, head_dim, dtype=torch.float16, device=dev)
+    return q, (qo_indptr, kv_indptr, kv_indices.to(dev), last_page_len)
+
+q_a, meta_a = make_batch(batch=8, q_len=64, kv_len=1024, page_offset=0)
+_, meta_b = make_batch(batch=1, q_len=1, kv_len=16, page_offset=7)
+
+workspace = torch.empty(64 * 1024 * 1024, dtype=torch.uint8, device=dev)
+wrapper = BatchPrefillWithPagedKVCacheWrapper(workspace, "NHD", backend="fa2")
+
+# Reference (synchronized)
+wrapper.plan(*meta_a, num_qo_heads, num_kv_heads, head_dim, page_size, causal=True, q_data_type=torch.float16)
+ref = wrapper.run(q_a, kv_cache)
+torch.cuda.synchronize()
+
+# Overlapping plan race
+torch.cuda._sleep(200_000_000)
+wrapper.plan(*meta_a, num_qo_heads, num_kv_heads, head_dim, page_size, causal=True, q_data_type=torch.float16)
+out = wrapper.run(q_a, kv_cache)
+wrapper.plan(*meta_b, num_qo_heads, num_kv_heads, head_dim, page_size, causal=True, q_data_type=torch.float16)
+torch.cuda.synchronize()
+
+# On single buffer: max diff is 2.046 or triggers cudaErrorIllegalAddress
+# On double buffer: max diff is 0.000
+diff = (out - ref).abs().max().item()
+print(f"Max absolute diff: {diff}")
+```
+</details>
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+* Improved reliability when creating paged or ragged prefill plans
+repeatedly while asynchronous work is in progress. Earlier results
+remain intact, and queued work can complete correctly after a wrapper is
+cleaned up.
+* Workspace resets and cleanup now wait for outstanding operations,
+reducing planning races and helping keep prefill results consistent
+during workspace reuse.
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: jimmzhou <jimmzhou@nvidia.com>
+
+### [d903c3e](https://github.com/flashinfer-ai/flashinfer/commit/d903c3e7098214a77a9e42b1dfd53536748c34f7)
+
+- **作者**: eigen
+- **时间**: 2026-12-03T23:07:18Z
+- **提交信息**: perf(cake_gdp): hybrid Blackwell prefill runs one-token sequences on a prefill-rows program (#10316)
+
+The Cake `chunk_gated_delta_product` prefill (`backend="cake"`) has four
+state forms. One uses a dense FP32 state. The other three use state
+pools (`state_indices`, with `output_state_indices` write slots) holding
+FP32, BF16 or FP16 state. 16-bit pool state is rounded to nearest even
+or stochastically. This PR changes the sm_100a and sm_103a prefill for
+all four state forms. A batch can mix many one-token sequences with long
+sequences. Such a batch can now run its one-token sequences on a
+separate "prefill-rows" program in the same launch (a hybrid launch).
+The host chooses the hybrid launch only when it predicts a gain. The
+tables below measure only the dense FP32 state, with `num_householder =
+3`, pre-normalized q/k, bf16 q/k/v and output, K = 128 and V = 64. They
+cover 187 workloads: the 147 target workloads and 40 additional
+workloads. The baseline is the previous Cake release (#10101,
+`backend="cake"`). Against it, the gain appears on workloads with 32 or
+64 one-token sequences. The speedup is 1.17–1.88× on six GB300 workloads
+and 1.16–1.94× on eight B200 workloads, all with H = 40 or 80. Workloads
+with fewer one-token sequences run the same GPU programs as before. Over
+all 187 workloads, the geomean speedup is 1.014× on GB300 and 1.017× on
+B200. Over the 147 target workloads, it is 1.000× on both GPUs. Over the
+40 additional workloads, it is 1.065× on GB300 and 1.082× on B200. The
+minimum is 0.988× on GB300 and 0.993× on B200. The second baseline is
+FlashInfer's `backend="cudnn"`, with the faster of cuDNN 9.24.0 and
+9.28.1 for each workload. Against it, the geomean speedup is 1.775× on
+GB300 and 1.815× on B200. The minimum is 1.075× on GB300 and 1.089× on
+B200, so no workload is slower than cuDNN on either GPU.
+
+Cake also ships this prefill on sm_90a, and the gated delta product
+decode on sm_90a, sm_100a, sm_103a and sm_107a.
+
+## Performance
+
+### GB300 (sm_103a)
+
+NVIDIA GB300 (sm_103a, 152 SMs), driver 580.159.03, CUDA 13.4 toolkit,
+PyTorch 2.14.1+cu130 (CUDA runtime 13.0), cuDNN 9.24.0 (frontend 1.32.3)
+and 9.28.1 (frontend 1.33.0). Settings: dense FP32 state,
+`num_householder = 3`, pre-normalized q/k, bf16 q/k/v and output, K =
+128, V = 64. Each latency is the 10% trimmed mean of 400 CUDA-graph
+replays, then the median over 8 runs on 4 physical GPUs (cuDNN: over the
+4 runs of each version). The cuDNN column is the faster of cuDNN 9.24
+and 9.28 for each workload. Speedup = baseline latency / new latency,
+computed from the latencies in the same row (>1 means new is faster).
+
+| Workload | H | Sequence lengths | Previous Cake (µs) | New Cake (µs) |
+Speedup vs previous Cake | cuDNN (µs) | cuDNN version | Speedup vs cuDNN
+|
+|---|---|---|---|---|---|---|---|---|
+| **147 target workloads** | | | | | | | | |
+| A_H10_L8192_d0 | 10 | 8192 | 64.0 | 63.9 | 1.001 | 137.9 | 9.28 |
+2.157 |
+| A_H10_L8192_d1 | 10 | 1 + 8192 | 63.7 | 64.1 | 0.995 | 142.2 | 9.28 |
+2.219 |
+| A_H10_L8192_d4 | 10 | 1x4 + 8192 | 63.9 | 64.4 | 0.992 | 132.4 | 9.28
+| 2.056 |
+| A_H10_L8192_d8 | 10 | 1x8 + 8192 | 64.3 | 64.5 | 0.997 | 135.6 | 9.28
+| 2.101 |
+| A_H10_L8192_d15 | 10 | 1x15 + 8192 | 64.6 | 64.4 | 1.003 | 133.4 |
+9.28 | 2.070 |
+| A_H10_L16384_d0 | 10 | 16384 | 98.8 | 98.5 | 1.004 | 217.4 | 9.28 |
+2.208 |
+| A_H10_L16384_d1 | 10 | 1 + 16384 | 99.2 | 99.3 | 0.998 | 228.1 | 9.28
+| 2.296 |
+| A_H10_L16384_d4 | 10 | 1x4 + 16384 | 99.0 | 98.7 | 1.003 | 254.0 |
+9.28 | 2.572 |
+| A_H10_L16384_d8 | 10 | 1x8 + 16384 | 99.1 | 99.0 | 1.001 | 186.1 |
+9.24 | 1.880 |
+| A_H10_L16384_d15 | 10 | 1x15 + 16384 | 103.8 | 103.8 | 0.999 | 174.4 |
+9.24 | 1.680 |
+| A_H10_L32768_d0 | 10 | 32768 | 175.7 | 175.4 | 1.001 | 367.8 | 9.28 |
+2.097 |
+| A_H10_L32768_d1 | 10 | 1 + 32768 | 175.4 | 175.2 | 1.001 | 398.7 |
+9.28 | 2.275 |
+| A_H10_L32768_d4 | 10 | 1x4 + 32768 | 175.7 | 175.6 | 1.000 | 444.4 |
+9.28 | 2.531 |
+| A_H10_L32768_d8 | 10 | 1x8 + 32768 | 175.6 | 175.5 | 1.000 | 308.2 |
+9.24 | 1.756 |
+| A_H10_L32768_d15 | 10 | 1x15 + 32768 | 175.7 | 175.6 | 1.000 | 269.1 |
+9.24 | 1.532 |
+| A_H10_L65536_d0 | 10 | 65536 | 320.4 | 320.5 | 0.999 | 668.0 | 9.28 |
+2.084 |
+| A_H10_L65536_d1 | 10 | 1 + 65535 | 320.6 | 320.3 | 1.001 | 732.2 |
+9.28 | 2.286 |
+| A_H10_L65536_d4 | 10 | 1x4 + 65532 | 321.0 | 320.9 | 1.001 | 830.0 |
+9.28 | 2.587 |
+| A_H10_L65536_d8 | 10 | 1x8 + 65528 | 320.7 | 320.7 | 1.000 | 544.1 |
+9.24 | 1.696 |
+| A_H10_L65536_d15 | 10 | 1x15 + 65521 | 320.7 | 320.8 | 1.000 | 630.7 |
+9.24 | 1.966 |
+| B_H10 | 10 | 65536 | 320.4 | 319.8 | 1.002 | 668.1 | 9.28 | 2.089 |
+| C_H10 | 10 | 36864 + 28672 | 329.3 | 329.3 | 1.000 | 698.5 | 9.28 |
+2.121 |
+| A_H20_L8192_d0 | 20 | 8192 | 107.7 | 107.5 | 1.002 | 218.0 | 9.28 |
+2.028 |
+| A_H20_L8192_d1 | 20 | 1 + 8192 | 107.4 | 107.1 | 1.003 | 258.8 | 9.28
+| 2.415 |
+| A_H20_L8192_d4 | 20 | 1x4 + 8192 | 107.2 | 106.8 | 1.003 | 247.1 |
+9.28 | 2.313 |
+| A_H20_L8192_d8 | 20 | 1x8 + 8192 | 107.4 | 107.5 | 0.999 | 165.4 |
+9.28 | 1.538 |
+| A_H20_L8192_d15 | 20 | 1x15 + 8192 | 107.0 | 106.9 | 1.001 | 187.8 |
+9.28 | 1.756 |
+| A_H20_L16384_d0 | 20 | 16384 | 184.5 | 184.8 | 0.999 | 373.4 | 9.28 |
+2.021 |
+| A_H20_L16384_d1 | 20 | 1 + 16384 | 185.0 | 184.8 | 1.001 | 467.3 |
+9.28 | 2.529 |
+| A_H20_L16384_d4 | 20 | 1x4 + 16384 | 185.4 | 185.2 | 1.001 | 436.8 |
+9.24 | 2.359 |
+| A_H20_L16384_d8 | 20 | 1x8 + 16384 | 184.7 | 184.9 | 0.999 | 283.0 |
+9.24 | 1.530 |
+| A_H20_L16384_d15 | 20 | 1x15 + 16384 | 190.7 | 190.2 | 1.003 | 326.6 |
+9.24 | 1.717 |
+| A_H20_L32768_d0 | 20 | 32768 | 338.1 | 338.1 | 1.000 | 689.4 | 9.28 |
+2.039 |
+| A_H20_L32768_d1 | 20 | 1 + 32768 | 338.6 | 338.4 | 1.001 | 877.5 |
+9.28 | 2.593 |
+| A_H20_L32768_d4 | 20 | 1x4 + 32768 | 338.8 | 338.7 | 1.000 | 812.7 |
+9.24 | 2.400 |
+| A_H20_L32768_d8 | 20 | 1x8 + 32768 | 338.6 | 338.1 | 1.001 | 509.2 |
+9.24 | 1.506 |
+| A_H20_L32768_d15 | 20 | 1x15 + 32768 | 339.1 | 339.1 | 1.000 | 597.5 |
+9.24 | 1.762 |
+| A_H20_L65536_d0 | 20 | 65536 | 628.0 | 628.9 | 0.999 | 1315.2 | 9.28 |
+2.091 |
+| A_H20_L65536_d1 | 20 | 1 + 65535 | 629.1 | 628.7 | 1.001 | 1692.9 |
+9.24 | 2.692 |
+| A_H20_L65536_d4 | 20 | 1x4 + 65532 | 629.3 | 628.5 | 1.001 | 1367.9 |
+9.28 | 2.176 |
+| A_H20_L65536_d8 | 20 | 1x8 + 65528 | 628.6 | 628.0 | 1.001 | 968.8 |
+9.24 | 1.543 |
+| A_H20_L65536_d15 | 20 | 1x15 + 65521 | 629.3 | 629.5 | 1.000 | 1142.5
+| 9.24 | 1.815 |
+| B_H20 | 20 | 65536 | 628.5 | 628.4 | 1.000 | 1315.0 | 9.28 | 2.093 |
+| C_H20 | 20 | 36864 + 28672 | 640.2 | 642.0 | 0.997 | 1602.9 | 9.24 |
+2.497 |
+| A_H40_L8192_d0 | 40 | 8192 | 201.9 | 201.7 | 1.001 | 405.0 | 9.28 |
+2.008 |
+| A_H40_L8192_d1 | 40 | 1 + 8192 | 202.0 | 202.0 | 1.000 | 228.7 | 9.28
+| 1.132 |
+| A_H40_L8192_d4 | 40 | 1x4 + 8192 | 201.4 | 201.6 | 0.999 | 239.9 |
+9.28 | 1.190 |
+| A_H40_L8192_d8 | 40 | 1x8 + 8192 | 202.3 | 202.1 | 1.001 | 318.0 |
+9.28 | 1.574 |
+| A_H40_L8192_d15 | 40 | 1x15 + 8192 | 202.6 | 202.3 | 1.001 | 335.9 |
+9.28 | 1.660 |
+| A_H40_L16384_d0 | 40 | 16384 | 315.9 | 315.7 | 1.000 | 761.2 | 9.28 |
+2.411 |
+| A_H40_L16384_d1 | 40 | 1 + 16384 | 316.1 | 316.0 | 1.000 | 393.4 |
+9.24 | 1.245 |
+| A_H40_L16384_d4 | 40 | 1x4 + 16384 | 321.7 | 321.5 | 1.001 | 433.3 |
+9.24 | 1.348 |
+| A_H40_L16384_d8 | 40 | 1x8 + 16384 | 329.6 | 329.3 | 1.001 | 590.8 |
+9.24 | 1.794 |
+| A_H40_L16384_d15 | 40 | 1x15 + 16384 | 344.0 | 343.5 | 1.001 | 614.8 |
+9.24 | 1.790 |
+| A_H40_L32768_d0 | 40 | 32768 | 610.6 | 611.2 | 0.999 | 1466.1 | 9.24 |
+2.399 |
+| A_H40_L32768_d1 | 40 | 1 + 32768 | 611.4 | 611.3 | 1.000 | 700.8 |
+9.24 | 1.146 |
+| A_H40_L32768_d4 | 40 | 1x4 + 32768 | 615.9 | 616.2 | 0.999 | 818.0 |
+9.24 | 1.327 |
+| A_H40_L32768_d8 | 40 | 1x8 + 32768 | 623.7 | 623.4 | 1.000 | 1132.6 |
+9.24 | 1.817 |
+| A_H40_L32768_d15 | 40 | 1x15 + 32768 | 637.7 | 636.8 | 1.001 | 1157.3
+| 9.24 | 1.817 |
+| A_H40_L65536_d0 | 40 | 65536 | 1197.4 | 1197.4 | 1.000 | 2869.5 | 9.24
+| 2.396 |
+| A_H40_L65536_d1 | 40 | 1 + 65535 | 1197.5 | 1198.1 | 0.999 | 1321.2 |
+9.24 | 1.103 |
+| A_H40_L65536_d4 | 40 | 1x4 + 65532 | 1203.4 | 1203.4 | 1.000 | 1581.6
+| 9.24 | 1.314 |
+| A_H40_L65536_d8 | 40 | 1x8 + 65528 | 1211.9 | 1211.7 | 1.000 | 2221.7
+| 9.24 | 1.834 |
+| A_H40_L65536_d15 | 40 | 1x15 + 65521 | 1226.0 | 1225.8 | 1.000 |
+2241.1 | 9.24 | 1.828 |
+| B_H40 | 40 | 65536 | 1197.9 | 1197.2 | 1.001 | 2869.3 | 9.24 | 2.397 |
+| C_H40 | 40 | 36864 + 28672 | 1202.1 | 1202.2 | 1.000 | 1355.4 | 9.24 |
+1.127 |
+| A_H80_L8192_d0 | 80 | 8192 | 316.8 | 316.8 | 1.000 | 402.3 | 9.28 |
+1.270 |
+| A_H80_L8192_d1 | 80 | 1 + 8192 | 320.7 | 320.7 | 1.000 | 433.4 | 9.24
+| 1.351 |
+| A_H80_L8192_d4 | 80 | 1x4 + 8192 | 329.4 | 329.2 | 1.001 | 586.3 |
+9.28 | 1.781 |
+| A_H80_L8192_d8 | 80 | 1x8 + 8192 | 343.1 | 343.0 | 1.000 | 597.9 |
+9.28 | 1.743 |
+| A_H80_L8192_d15 | 80 | 1x15 + 8192 | 372.1 | 371.9 | 1.001 | 617.6 |
+9.28 | 1.661 |
+| A_H80_L16384_d0 | 80 | 16384 | 608.4 | 608.8 | 0.999 | 720.0 | 9.28 |
+1.183 |
+| A_H80_L16384_d1 | 80 | 1 + 16384 | 608.9 | 609.1 | 1.000 | 758.4 |
+9.24 | 1.245 |
+| A_H80_L16384_d4 | 80 | 1x4 + 16384 | 620.7 | 620.6 | 1.000 | 1127.8 |
+9.28 | 1.817 |
+| A_H80_L16384_d8 | 80 | 1x8 + 16384 | 636.5 | 636.6 | 1.000 | 1138.0 |
+9.28 | 1.788 |
+| A_H80_L16384_d15 | 80 | 1x15 + 16384 | 663.0 | 663.1 | 1.000 | 1166.7
+| 9.28 | 1.760 |
+| A_H80_L32768_d0 | 80 | 32768 | 1186.9 | 1186.3 | 1.001 | 1321.9 | 9.28
+| 1.114 |
+| A_H80_L32768_d1 | 80 | 1 + 32768 | 1190.0 | 1190.8 | 0.999 | 1417.3 |
+9.24 | 1.190 |
+| A_H80_L32768_d4 | 80 | 1x4 + 32768 | 1200.9 | 1200.4 | 1.000 | 2201.4
+| 9.28 | 1.834 |
+| A_H80_L32768_d8 | 80 | 1x8 + 32768 | 1217.0 | 1216.6 | 1.000 | 2215.5
+| 9.28 | 1.821 |
+| A_H80_L32768_d15 | 80 | 1x15 + 32768 | 1249.2 | 1249.2 | 1.000 |
+2235.2 | 9.28 | 1.789 |
+| A_H80_L65536_d0 | 80 | 65536 | 2346.9 | 2346.6 | 1.000 | 2523.4 | 9.28
+| 1.075 |
+| A_H80_L65536_d1 | 80 | 1 + 65535 | 2348.7 | 2348.5 | 1.000 | 2648.1 |
+9.28 | 1.128 |
+| A_H80_L65536_d4 | 80 | 1x4 + 65532 | 2359.7 | 2359.7 | 1.000 | 4343.5
+| 9.28 | 1.841 |
+| A_H80_L65536_d8 | 80 | 1x8 + 65528 | 2376.7 | 2376.4 | 1.000 | 4360.9
+| 9.28 | 1.835 |
+| A_H80_L65536_d15 | 80 | 1x15 + 65521 | 2412.3 | 2412.3 | 1.000 |
+4384.3 | 9.28 | 1.817 |
+| B_H80 | 80 | 65536 | 2346.8 | 2346.3 | 1.000 | 2523.1 | 9.28 | 1.075 |
+| C_H80 | 80 | 36864 + 28672 | 2350.9 | 2350.9 | 1.000 | 2632.9 | 9.28 |
+1.120 |
+| A_H24_L8192_d0 | 24 | 8192 | 115.1 | 115.6 | 0.996 | 242.6 | 9.28 |
+2.098 |
+| A_H24_L16384_d0 | 24 | 16384 | 209.0 | 208.4 | 1.003 | 423.4 | 9.28 |
+2.032 |
+| A_H24_L32768_d0 | 24 | 32768 | 387.2 | 386.6 | 1.001 | 792.5 | 9.28 |
+2.050 |
+| A_H80_L1024_d1 | 80 | 1 + 1024 | 79.9 | 80.6 | 0.992 | 100.6 | 9.28 |
+1.249 |
+| A_H80_L1024_d2 | 80 | 1x2 + 1024 | 84.2 | 84.1 | 1.001 | 101.6 | 9.28
+| 1.208 |
+| A_H80_L1024_d4 | 80 | 1x4 + 1024 | 83.6 | 83.6 | 0.999 | 116.9 | 9.28
+| 1.398 |
+| A_H80_L1024_d8 | 80 | 1x8 + 1024 | 83.5 | 83.5 | 1.000 | 128.7 | 9.28
+| 1.541 |
+| A_H80_L1024_d16 | 80 | 1x16 + 1024 | 109.5 | 109.5 | 1.000 | 160.6 |
+9.24 | 1.467 |
+| A_H80_L2048_d1 | 80 | 1 + 2048 | 150.1 | 150.3 | 0.999 | 176.7 | 9.28
+| 1.176 |
+| A_H80_L2048_d2 | 80 | 1x2 + 2048 | 151.4 | 151.2 | 1.001 | 169.0 |
+9.28 | 1.118 |
+| A_H80_L2048_d4 | 80 | 1x4 + 2048 | 151.7 | 152.0 | 0.998 | 182.4 |
+9.28 | 1.201 |
+| A_H80_L2048_d8 | 80 | 1x8 + 2048 | 151.8 | 152.1 | 0.998 | 193.5 |
+9.28 | 1.272 |
+| A_H80_L2048_d16 | 80 | 1x16 + 2048 | 152.4 | 152.4 | 1.000 | 219.8 |
+9.28 | 1.442 |
+| A_H80_L4096_d0 | 80 | 4096 | 211.7 | 211.6 | 1.001 | 232.6 | 9.28 |
+1.099 |
+| A_H80_L4096_d1 | 80 | 1 + 4096 | 211.5 | 211.2 | 1.001 | 266.4 | 9.24
+| 1.261 |
+| A_H80_L4096_d2 | 80 | 1x2 + 4096 | 210.3 | 211.5 | 0.994 | 304.1 |
+9.28 | 1.438 |
+| A_H80_L4096_d4 | 80 | 1x4 + 4096 | 212.0 | 211.5 | 1.003 | 315.6 |
+9.28 | 1.493 |
+| A_H80_L4096_d8 | 80 | 1x8 + 4096 | 211.0 | 210.8 | 1.001 | 327.8 |
+9.28 | 1.555 |
+| A_H80_L4096_d16 | 80 | 1x16 + 4096 | 229.9 | 229.7 | 1.001 | 352.6 |
+9.28 | 1.535 |
+| A_H40_L1024_d1 | 40 | 1 + 1024 | 44.6 | 44.7 | 0.998 | 86.5 | 9.28 |
+1.935 |
+| A_H40_L1024_d2 | 40 | 1x2 + 1024 | 44.6 | 44.8 | 0.997 | 98.4 | 9.28 |
+2.197 |
+| A_H40_L1024_d4 | 40 | 1x4 + 1024 | 53.1 | 53.0 | 1.002 | 97.4 | 9.28 |
+1.838 |
+| A_H40_L1024_d8 | 40 | 1x8 + 1024 | 53.5 | 54.1 | 0.989 | 80.2 | 9.28 |
+1.483 |
+| A_H40_L1024_d16 | 40 | 1x16 + 1024 | 63.1 | 62.8 | 1.006 | 100.8 |
+9.28 | 1.605 |
+| A_H40_L2048_d1 | 40 | 1 + 2048 | 72.1 | 72.4 | 0.997 | 175.0 | 9.28 |
+2.419 |
+| A_H40_L2048_d2 | 40 | 1x2 + 2048 | 72.3 | 72.4 | 0.999 | 127.2 | 9.28
+| 1.756 |
+| A_H40_L2048_d4 | 40 | 1x4 + 2048 | 72.7 | 72.9 | 0.997 | 174.7 | 9.28
+| 2.396 |
+| A_H40_L2048_d8 | 40 | 1x8 + 2048 | 88.7 | 88.4 | 1.004 | 116.5 | 9.28
+| 1.318 |
+| A_H40_L2048_d16 | 40 | 1x16 + 2048 | 89.3 | 89.5 | 0.999 | 123.9 |
+9.24 | 1.385 |
+| A_H40_L4096_d1 | 40 | 1 + 4096 | 114.8 | 115.1 | 0.997 | 165.9 | 9.28
+| 1.442 |
+| A_H40_L4096_d2 | 40 | 1x2 + 4096 | 114.3 | 115.2 | 0.992 | 180.6 |
+9.28 | 1.567 |
+| A_H40_L4096_d4 | 40 | 1x4 + 4096 | 115.6 | 114.3 | 1.012 | 147.8 |
+9.28 | 1.294 |
+| A_H40_L4096_d8 | 40 | 1x8 + 4096 | 115.3 | 115.3 | 1.000 | 183.9 |
+9.28 | 1.595 |
+| A_H40_L4096_d16 | 40 | 1x16 + 4096 | 121.5 | 121.5 | 1.000 | 195.7 |
+9.28 | 1.611 |
+| A_H24_L1024_d1 | 24 | 1 + 1024 | 36.1 | 36.1 | 0.999 | 74.7 | 9.24 |
+2.069 |
+| A_H24_L1024_d2 | 24 | 1x2 + 1024 | 36.2 | 36.2 | 1.000 | 85.6 | 9.28 |
+2.362 |
+| A_H24_L1024_d4 | 24 | 1x4 + 1024 | 36.4 | 36.3 | 1.002 | 89.9 | 9.24 |
+2.478 |
+| A_H24_L1024_d8 | 24 | 1x8 + 1024 | 44.3 | 44.3 | 1.000 | 97.5 | 9.28 |
+2.201 |
+| A_H24_L1024_d16 | 24 | 1x16 + 1024 | 44.3 | 44.3 | 1.001 | 76.3 | 9.24
+| 1.722 |
+| A_H24_L1024_d32 | 24 | 1x32 + 1024 | 59.1 | 59.4 | 0.995 | 97.2 | 9.24
+| 1.635 |
+| A_H24_L1024_d64 | 24 | 1x64 + 1024 | 93.1 | 93.0 | 1.001 | 146.2 |
+9.24 | 1.571 |
+| A_H24_L2048_d1 | 24 | 1 + 2048 | 45.4 | 45.4 | 0.999 | 97.8 | 9.28 |
+2.154 |
+| A_H24_L2048_d2 | 24 | 1x2 + 2048 | 45.0 | 45.4 | 0.990 | 120.6 | 9.24
+| 2.655 |
+| A_H24_L2048_d4 | 24 | 1x4 + 2048 | 54.0 | 54.1 | 1.000 | 107.5 | 9.28
+| 1.990 |
+| A_H24_L2048_d8 | 24 | 1x8 + 2048 | 54.5 | 54.4 | 1.002 | 165.8 | 9.28
+| 3.049 |
+| A_H24_L2048_d16 | 24 | 1x16 + 2048 | 56.9 | 56.7 | 1.003 | 91.5 | 9.24
+| 1.613 |
+| A_H24_L2048_d32 | 24 | 1x32 + 2048 | 87.4 | 88.0 | 0.993 | 110.6 |
+9.28 | 1.257 |
+| A_H24_L4096_d1 | 24 | 1 + 4096 | 73.0 | 73.0 | 0.999 | 159.0 | 9.28 |
+2.177 |
+| A_H24_L4096_d2 | 24 | 1x2 + 4096 | 73.1 | 73.1 | 0.999 | 191.5 | 9.28
+| 2.618 |
+| A_H24_L4096_d4 | 24 | 1x4 + 4096 | 73.1 | 73.1 | 1.000 | 142.7 | 9.24
+| 1.951 |
+| A_H24_L4096_d8 | 24 | 1x8 + 4096 | 73.3 | 73.2 | 1.001 | 301.3 | 9.28
+| 4.117 |
+| A_H24_L4096_d16 | 24 | 1x16 + 4096 | 89.6 | 89.4 | 1.003 | 117.2 |
+9.24 | 1.311 |
+| A_H20_L1024_d1 | 20 | 1 + 1024 | 35.7 | 35.8 | 0.998 | 73.2 | 9.28 |
+2.045 |
+| A_H20_L1024_d4 | 20 | 1x4 + 1024 | 36.0 | 36.0 | 1.002 | 81.9 | 9.24 |
+2.277 |
+| A_H20_L1024_d16 | 20 | 1x16 + 1024 | 44.2 | 44.1 | 1.000 | 68.8 | 9.28
+| 1.557 |
+| A_H20_L1024_d32 | 20 | 1x32 + 1024 | 50.2 | 50.3 | 0.998 | 85.0 | 9.24
+| 1.689 |
+| A_H20_L1024_d64 | 20 | 1x64 + 1024 | 81.9 | 81.4 | 1.006 | 129.3 |
+9.24 | 1.588 |
+| A_H20_L2048_d16 | 20 | 1x16 + 2048 | 53.7 | 53.3 | 1.008 | 81.2 | 9.24
+| 1.524 |
+| A_H20_L2048_d32 | 20 | 1x32 + 2048 | 70.8 | 70.9 | 0.999 | 103.6 |
+9.24 | 1.462 |
+| **40 additional workloads** | | | | | | | | |
+| A_H80_L1024_d0 | 80 | 1024 | 79.1 | 79.1 | 1.000 | 93.4 | 9.28 | 1.180
+|
+| A_H80_L1024_d32 | 80 | 1x32 + 1024 | 152.7 | 152.5 | 1.001 | 240.5 |
+9.24 | 1.576 |
+| A_H80_L1024_d64 | 80 | 1x64 + 1024 | 223.0 | 130.1 | 1.714 | 359.0 |
+9.24 | 2.760 |
+| A_H80_L2048_d0 | 80 | 2048 | 145.5 | 146.1 | 0.996 | 168.4 | 9.28 |
+1.153 |
+| A_H80_L2048_d32 | 80 | 1x32 + 2048 | 199.4 | 199.0 | 1.002 | 276.7 |
+9.24 | 1.390 |
+| A_H80_L2048_d64 | 80 | 1x64 + 2048 | 288.9 | 200.7 | 1.440 | 425.9 |
+9.24 | 2.122 |
+| A_H80_L4096_d32 | 80 | 1x32 + 4096 | 285.8 | 284.4 | 1.005 | 393.1 |
+9.28 | 1.382 |
+| A_H80_L4096_d64 | 80 | 1x64 + 4096 | 388.6 | 333.3 | 1.166 | 562.0 |
+9.28 | 1.686 |
+| A_H40_L1024_d0 | 40 | 1024 | 44.4 | 44.3 | 1.001 | 67.1 | 9.28 | 1.515
+|
+| A_H40_L1024_d32 | 40 | 1x32 + 1024 | 89.9 | 90.3 | 0.996 | 141.6 |
+9.24 | 1.568 |
+| A_H40_L1024_d64 | 40 | 1x64 + 1024 | 146.4 | 78.0 | 1.877 | 223.9 |
+9.24 | 2.872 |
+| A_H40_L2048_d0 | 40 | 2048 | 71.4 | 71.3 | 1.001 | 137.9 | 9.28 |
+1.933 |
+| A_H40_L2048_d32 | 40 | 1x32 + 2048 | 110.1 | 110.1 | 1.000 | 159.6 |
+9.24 | 1.450 |
+| A_H40_L2048_d64 | 40 | 1x64 + 2048 | 169.0 | 103.9 | 1.628 | 242.2 |
+9.24 | 2.332 |
+| A_H40_L4096_d0 | 40 | 4096 | 114.1 | 113.0 | 1.010 | 229.9 | 9.28 |
+2.035 |
+| A_H40_L4096_d32 | 40 | 1x32 + 4096 | 150.0 | 150.2 | 0.999 | 212.6 |
+9.28 | 1.415 |
+| A_H40_L4096_d64 | 40 | 1x64 + 4096 | 208.4 | 146.4 | 1.424 | 279.5 |
+9.28 | 1.910 |
+| A_H24_L1024_d0 | 24 | 1024 | 35.9 | 35.9 | 1.001 | 59.0 | 9.28 | 1.643
+|
+| A_H24_L2048_d0 | 24 | 2048 | 45.0 | 44.7 | 1.007 | 101.2 | 9.28 |
+2.267 |
+| A_H24_L2048_d64 | 24 | 1x64 + 2048 | 108.1 | 107.3 | 1.007 | 157.0 |
+9.24 | 1.464 |
+| A_H24_L4096_d0 | 24 | 4096 | 72.9 | 72.5 | 1.005 | 148.1 | 9.28 |
+2.043 |
+| A_H24_L4096_d32 | 24 | 1x32 + 4096 | 95.9 | 95.8 | 1.001 | 136.2 |
+9.28 | 1.421 |
+| A_H24_L4096_d64 | 24 | 1x64 + 4096 | 130.5 | 130.6 | 0.999 | 182.8 |
+9.24 | 1.400 |
+| A_H20_L1024_d0 | 20 | 1024 | 35.2 | 35.7 | 0.988 | 56.2 | 9.28 | 1.576
+|
+| A_H20_L1024_d2 | 20 | 1x2 + 1024 | 35.9 | 36.0 | 0.999 | 84.6 | 9.28 |
+2.352 |
+| A_H20_L1024_d8 | 20 | 1x8 + 1024 | 36.0 | 36.0 | 0.999 | 95.9 | 9.28 |
+2.662 |
+| A_H20_L2048_d0 | 20 | 2048 | 44.3 | 44.3 | 1.001 | 94.3 | 9.28 | 2.130
+|
+| A_H20_L2048_d1 | 20 | 1 + 2048 | 44.4 | 44.4 | 1.002 | 94.7 | 9.28 |
+2.136 |
+| A_H20_L2048_d2 | 20 | 1x2 + 2048 | 44.9 | 44.7 | 1.005 | 118.9 | 9.28
+| 2.659 |
+| A_H20_L2048_d4 | 20 | 1x4 + 2048 | 44.7 | 44.7 | 1.002 | 183.8 | 9.28
+| 4.117 |
+| A_H20_L2048_d8 | 20 | 1x8 + 2048 | 52.6 | 52.6 | 1.000 | 169.4 | 9.28
+| 3.219 |
+| A_H20_L2048_d64 | 20 | 1x64 + 2048 | 94.4 | 94.5 | 0.999 | 142.1 |
+9.24 | 1.504 |
+| A_H20_L4096_d0 | 20 | 4096 | 63.6 | 64.0 | 0.993 | 139.3 | 9.28 |
+2.175 |
+| A_H20_L4096_d1 | 20 | 1 + 4096 | 64.2 | 64.5 | 0.995 | 153.1 | 9.28 |
+2.373 |
+| A_H20_L4096_d2 | 20 | 1x2 + 4096 | 64.3 | 64.5 | 0.997 | 115.5 | 9.28
+| 1.792 |
+| A_H20_L4096_d4 | 20 | 1x4 + 4096 | 64.4 | 64.5 | 0.998 | 155.9 | 9.28
+| 2.417 |
+| A_H20_L4096_d8 | 20 | 1x8 + 4096 | 64.8 | 64.7 | 1.001 | 118.1 | 9.28
+| 1.826 |
+| A_H20_L4096_d16 | 20 | 1x16 + 4096 | 72.8 | 73.0 | 0.998 | 119.4 |
+9.28 | 1.636 |
+| A_H20_L4096_d32 | 20 | 1x32 + 4096 | 88.9 | 89.1 | 0.998 | 130.6 |
+9.28 | 1.466 |
+| A_H20_L4096_d64 | 20 | 1x64 + 4096 | 114.2 | 114.1 | 1.001 | 164.1 |
+9.24 | 1.438 |
+| **Geomean, 147 target workloads** | | | | | 1.000 | | | 1.750 |
+| **Geomean, 40 additional workloads** | | | | | 1.065 | | | 1.870 |
+| **Geomean, all 187 workloads** | | | | | 1.014 | | | 1.775 |
+| **Minimum, all 187 workloads** | | | | | 0.988 (A_H20_L1024_d0) | | |
+1.075 (B_H80) |
+
+### B200 (sm_100a)
+
+NVIDIA B200 (sm_100a, 148 SMs), driver 615.71.10, CUDA 13.4 toolkit,
+PyTorch 2.14.1+cu130 (CUDA runtime 13.0), cuDNN 9.24.0 (frontend 1.32.3)
+and 9.28.1 (frontend 1.33.0). Settings: dense FP32 state,
+`num_householder = 3`, pre-normalized q/k, bf16 q/k/v and output, K =
+128, V = 64. Each latency is the 10% trimmed mean of 400 CUDA-graph
+replays, then the median over 8 runs on 4 physical GPUs (cuDNN: over the
+4 runs of each version). The cuDNN column is the faster of cuDNN 9.24
+and 9.28 for each workload. Speedup = baseline latency / new latency,
+computed from the latencies in the same row (>1 means new is faster).
+
+| Workload | H | Sequence lengths | Previous Cake (µs) | New Cake (µs) |
+Speedup vs previous Cake | cuDNN (µs) | cuDNN version | Speedup vs cuDNN
+|
+|---|---|---|---|---|---|---|---|---|
+| **147 target workloads** | | | | | | | | |
+| A_H10_L8192_d0 | 10 | 8192 | 65.5 | 65.7 | 0.998 | 147.8 | 9.28 |
+2.250 |
+| A_H10_L8192_d1 | 10 | 1 + 8192 | 66.5 | 66.1 | 1.006 | 149.8 | 9.28 |
+2.268 |
+| A_H10_L8192_d4 | 10 | 1x4 + 8192 | 66.9 | 66.4 | 1.007 | 143.5 | 9.28
+| 2.162 |
+| A_H10_L8192_d8 | 10 | 1x8 + 8192 | 66.9 | 66.8 | 1.003 | 142.3 | 9.28
+| 2.131 |
+| A_H10_L8192_d15 | 10 | 1x15 + 8192 | 67.5 | 67.5 | 0.999 | 141.3 |
+9.28 | 2.092 |
+| A_H10_L16384_d0 | 10 | 16384 | 110.6 | 110.6 | 1.000 | 233.6 | 9.28 |
+2.112 |
+| A_H10_L16384_d1 | 10 | 1 + 16384 | 110.6 | 110.6 | 1.000 | 241.7 |
+9.28 | 2.185 |
+| A_H10_L16384_d4 | 10 | 1x4 + 16384 | 111.2 | 111.5 | 0.997 | 212.7 |
+9.24 | 1.908 |
+| A_H10_L16384_d8 | 10 | 1x8 + 16384 | 110.7 | 110.7 | 1.000 | 221.8 |
+9.24 | 2.003 |
+| A_H10_L16384_d15 | 10 | 1x15 + 16384 | 110.6 | 110.7 | 0.999 | 184.7 |
+9.24 | 1.669 |
+| A_H10_L32768_d0 | 10 | 32768 | 192.2 | 192.3 | 1.000 | 400.4 | 9.28 |
+2.083 |
+| A_H10_L32768_d1 | 10 | 1 + 32768 | 192.6 | 192.5 | 1.001 | 423.9 |
+9.28 | 2.202 |
+| A_H10_L32768_d4 | 10 | 1x4 + 32768 | 192.3 | 192.3 | 1.000 | 266.1 |
+9.24 | 1.384 |
+| A_H10_L32768_d8 | 10 | 1x8 + 32768 | 192.0 | 192.0 | 1.000 | 376.3 |
+9.24 | 1.960 |
+| A_H10_L32768_d15 | 10 | 1x15 + 32768 | 195.1 | 194.9 | 1.001 | 284.6 |
+9.24 | 1.460 |
+| A_H10_L65536_d0 | 10 | 65536 | 354.3 | 354.5 | 1.000 | 742.3 | 9.28 |
+2.094 |
+| A_H10_L65536_d1 | 10 | 1 + 65535 | 354.3 | 354.4 | 1.000 | 781.3 |
+9.28 | 2.204 |
+| A_H10_L65536_d4 | 10 | 1x4 + 65532 | 354.2 | 355.1 | 0.998 | 658.3 |
+9.24 | 1.854 |
+| A_H10_L65536_d8 | 10 | 1x8 + 65528 | 354.6 | 354.6 | 1.000 | 695.6 |
+9.24 | 1.961 |
+| A_H10_L65536_d15 | 10 | 1x15 + 65521 | 354.4 | 354.4 | 1.000 | 497.6 |
+9.24 | 1.404 |
+| B_H10 | 10 | 65536 | 371.6 | 371.9 | 0.999 | 779.1 | 9.28 | 2.095 |
+| C_H10 | 10 | 36864 + 28672 | 379.5 | 379.1 | 1.001 | 775.0 | 9.28 |
+2.044 |
+| A_H20_L8192_d0 | 20 | 8192 | 110.6 | 110.6 | 1.000 | 230.9 | 9.28 |
+2.087 |
+| A_H20_L8192_d1 | 20 | 1 + 8192 | 111.3 | 111.3 | 1.000 | 275.7 | 9.28
+| 2.477 |
+| A_H20_L8192_d4 | 20 | 1x4 + 8192 | 110.8 | 111.1 | 0.997 | 207.0 |
+9.28 | 1.863 |
+| A_H20_L8192_d8 | 20 | 1x8 + 8192 | 111.1 | 110.9 | 1.001 | 201.1 |
+9.28 | 1.813 |
+| A_H20_L8192_d15 | 20 | 1x15 + 8192 | 116.8 | 116.7 | 1.001 | 203.3 |
+9.24 | 1.742 |
+| A_H20_L16384_d0 | 20 | 16384 | 191.0 | 191.2 | 0.999 | 395.7 | 9.28 |
+2.069 |
+| A_H20_L16384_d1 | 20 | 1 + 16384 | 191.3 | 191.2 | 1.001 | 499.2 |
+9.28 | 2.610 |
+| A_H20_L16384_d4 | 20 | 1x4 + 16384 | 190.7 | 191.1 | 0.998 | 1203.6 |
+9.24 | 6.298 |
+| A_H20_L16384_d8 | 20 | 1x8 + 16384 | 191.2 | 191.5 | 0.999 | 352.4 |
+9.24 | 1.840 |
+| A_H20_L16384_d15 | 20 | 1x15 + 16384 | 191.8 | 191.5 | 1.001 | 351.7 |
+9.24 | 1.837 |
+| A_H20_L32768_d0 | 20 | 32768 | 351.6 | 352.1 | 0.998 | 733.0 | 9.28 |
+2.082 |
+| A_H20_L32768_d1 | 20 | 1 + 32768 | 351.6 | 351.9 | 0.999 | 941.2 |
+9.28 | 2.674 |
+| A_H20_L32768_d4 | 20 | 1x4 + 32768 | 351.7 | 351.9 | 1.000 | 559.6 |
+9.24 | 1.590 |
+| A_H20_L32768_d8 | 20 | 1x8 + 32768 | 351.8 | 352.3 | 0.999 | 658.5 |
+9.24 | 1.869 |
+| A_H20_L32768_d15 | 20 | 1x15 + 32768 | 352.3 | 352.3 | 1.000 | 650.7 |
+9.24 | 1.847 |
+| A_H20_L65536_d0 | 20 | 65536 | 705.0 | 704.8 | 1.000 | 1464.2 | 9.24 |
+2.077 |
+| A_H20_L65536_d1 | 20 | 1 + 65535 | 704.9 | 704.3 | 1.001 | 1897.4 |
+9.24 | 2.694 |
+| A_H20_L65536_d4 | 20 | 1x4 + 65532 | 706.1 | 706.4 | 0.999 | 1037.8 |
+9.24 | 1.469 |
+| A_H20_L65536_d8 | 20 | 1x8 + 65528 | 706.8 | 707.0 | 1.000 | 1188.2 |
+9.24 | 1.681 |
+| A_H20_L65536_d15 | 20 | 1x15 + 65521 | 715.2 | 715.2 | 1.000 | 1313.8
+| 9.24 | 1.837 |
+| B_H20 | 20 | 65536 | 721.4 | 721.2 | 1.000 | 1529.9 | 9.24 | 2.121 |
+| C_H20 | 20 | 36864 + 28672 | 715.4 | 716.3 | 0.999 | 1759.4 | 9.28 |
+2.456 |
+| A_H40_L8192_d0 | 40 | 8192 | 209.8 | 210.1 | 0.999 | 430.8 | 9.28 |
+2.051 |
+| A_H40_L8192_d1 | 40 | 1 + 8192 | 210.3 | 210.4 | 1.000 | 243.8 | 9.24
+| 1.159 |
+| A_H40_L8192_d4 | 40 | 1x4 + 8192 | 210.6 | 210.1 | 1.002 | 625.0 |
+9.28 | 2.975 |
+| A_H40_L8192_d8 | 40 | 1x8 + 8192 | 210.6 | 210.7 | 1.000 | 345.0 |
+9.24 | 1.638 |
+| A_H40_L8192_d15 | 40 | 1x15 + 8192 | 216.6 | 216.4 | 1.001 | 361.3 |
+9.28 | 1.669 |
+| A_H40_L16384_d0 | 40 | 16384 | 342.9 | 342.8 | 1.000 | 821.1 | 9.28 |
+2.395 |
+| A_H40_L16384_d1 | 40 | 1 + 16384 | 343.0 | 343.4 | 0.999 | 427.3 |
+9.24 | 1.244 |
+| A_H40_L16384_d4 | 40 | 1x4 + 16384 | 348.6 | 348.6 | 1.000 | 544.0 |
+9.24 | 1.560 |
+| A_H40_L16384_d8 | 40 | 1x8 + 16384 | 356.3 | 356.6 | 0.999 | 653.9 |
+9.24 | 1.833 |
+| A_H40_L16384_d15 | 40 | 1x15 + 16384 | 372.5 | 372.7 | 0.999 | 673.2 |
+9.24 | 1.806 |
+| A_H40_L32768_d0 | 40 | 32768 | 691.5 | 691.9 | 0.999 | 1634.1 | 9.24 |
+2.362 |
+| A_H40_L32768_d1 | 40 | 1 + 32768 | 690.2 | 689.6 | 1.001 | 787.1 |
+9.24 | 1.141 |
+| A_H40_L32768_d4 | 40 | 1x4 + 32768 | 692.7 | 692.6 | 1.000 | 1014.3 |
+9.24 | 1.464 |
+| A_H40_L32768_d8 | 40 | 1x8 + 32768 | 702.1 | 702.3 | 1.000 | 1299.0 |
+9.24 | 1.850 |
+| A_H40_L32768_d15 | 40 | 1x15 + 32768 | 717.4 | 717.3 | 1.000 | 1320.6
+| 9.24 | 1.841 |
+| A_H40_L65536_d0 | 40 | 65536 | 1379.5 | 1379.3 | 1.000 | 3272.5 | 9.24
+| 2.373 |
+| A_H40_L65536_d1 | 40 | 1 + 65535 | 1379.3 | 1376.8 | 1.002 | 1525.0 |
+9.24 | 1.108 |
+| A_H40_L65536_d4 | 40 | 1x4 + 65532 | 1382.2 | 1382.9 | 1.000 | 1999.8
+| 9.24 | 1.446 |
+| A_H40_L65536_d8 | 40 | 1x8 + 65528 | 1399.1 | 1397.9 | 1.001 | 2621.9
+| 9.24 | 1.876 |
+| A_H40_L65536_d15 | 40 | 1x15 + 65521 | 1412.3 | 1410.7 | 1.001 |
+2646.5 | 9.24 | 1.876 |
+| B_H40 | 40 | 65536 | 1418.1 | 1418.0 | 1.000 | 3374.2 | 9.28 | 2.380 |
+| C_H40 | 40 | 36864 + 28672 | 1433.7 | 1433.2 | 1.000 | 1631.8 | 9.24 |
+1.139 |
+| A_H80_L8192_d0 | 80 | 8192 | 341.7 | 341.8 | 1.000 | 435.2 | 9.28 |
+1.273 |
+| A_H80_L8192_d1 | 80 | 1 + 8192 | 343.0 | 343.2 | 0.999 | 472.4 | 9.24
+| 1.377 |
+| A_H80_L8192_d4 | 80 | 1x4 + 8192 | 354.4 | 354.7 | 0.999 | 640.8 |
+9.28 | 1.807 |
+| A_H80_L8192_d8 | 80 | 1x8 + 8192 | 370.3 | 369.8 | 1.001 | 651.5 |
+9.28 | 1.762 |
+| A_H80_L8192_d15 | 80 | 1x15 + 8192 | 401.2 | 401.8 | 0.999 | 676.5 |
+9.28 | 1.684 |
+| A_H80_L16384_d0 | 80 | 16384 | 676.0 | 676.1 | 1.000 | 804.5 | 9.24 |
+1.190 |
+| A_H80_L16384_d1 | 80 | 1 + 16384 | 675.5 | 675.1 | 1.001 | 842.2 |
+9.24 | 1.248 |
+| A_H80_L16384_d4 | 80 | 1x4 + 16384 | 688.6 | 687.2 | 1.002 | 1267.3 |
+9.24 | 1.844 |
+| A_H80_L16384_d8 | 80 | 1x8 + 16384 | 709.0 | 708.2 | 1.001 | 1287.0 |
+9.24 | 1.817 |
+| A_H80_L16384_d15 | 80 | 1x15 + 16384 | 737.0 | 737.2 | 1.000 | 1317.9
+| 9.24 | 1.788 |
+| A_H80_L32768_d0 | 80 | 32768 | 1334.8 | 1335.5 | 0.999 | 1489.7 | 9.28
+| 1.115 |
+| A_H80_L32768_d1 | 80 | 1 + 32768 | 1333.7 | 1334.4 | 0.999 | 1605.1 |
+9.28 | 1.203 |
+| A_H80_L32768_d4 | 80 | 1x4 + 32768 | 1357.8 | 1358.4 | 1.000 | 2531.2
+| 9.28 | 1.863 |
+| A_H80_L32768_d8 | 80 | 1x8 + 32768 | 1383.8 | 1384.3 | 1.000 | 2561.4
+| 9.28 | 1.850 |
+| A_H80_L32768_d15 | 80 | 1x15 + 32768 | 1411.1 | 1409.9 | 1.001 |
+2579.2 | 9.28 | 1.829 |
+| A_H80_L65536_d0 | 80 | 65536 | 2676.0 | 2672.2 | 1.001 | 2911.3 | 9.28
+| 1.089 |
+| A_H80_L65536_d1 | 80 | 1 + 65535 | 2685.3 | 2689.8 | 0.998 | 3107.2 |
+9.28 | 1.155 |
+| A_H80_L65536_d4 | 80 | 1x4 + 65532 | 2715.8 | 2721.8 | 0.998 | 5128.6
+| 9.28 | 1.884 |
+| A_H80_L65536_d8 | 80 | 1x8 + 65528 | 2726.0 | 2722.5 | 1.001 | 5100.9
+| 9.28 | 1.874 |
+| A_H80_L65536_d15 | 80 | 1x15 + 65521 | 2754.5 | 2751.2 | 1.001 |
+5137.2 | 9.28 | 1.867 |
+| B_H80 | 80 | 65536 | 2848.3 | 2841.1 | 1.003 | 3138.2 | 9.28 | 1.105 |
+| C_H80 | 80 | 36864 + 28672 | 2860.5 | 2849.3 | 1.004 | 3217.6 | 9.24 |
+1.129 |
+| A_H24_L8192_d0 | 24 | 8192 | 120.8 | 120.8 | 1.000 | 257.1 | 9.28 |
+2.128 |
+| A_H24_L16384_d0 | 24 | 16384 | 225.0 | 225.1 | 1.000 | 461.8 | 9.28 |
+2.052 |
+| A_H24_L32768_d0 | 24 | 32768 | 437.6 | 437.9 | 1.000 | 907.4 | 9.28 |
+2.072 |
+| A_H80_L1024_d1 | 80 | 1 + 1024 | 84.0 | 84.1 | 0.998 | 106.5 | 9.28 |
+1.266 |
+| A_H80_L1024_d2 | 80 | 1x2 + 1024 | 87.4 | 87.1 | 1.003 | 106.8 | 9.28
+| 1.226 |
+| A_H80_L1024_d4 | 80 | 1x4 + 1024 | 87.2 | 87.5 | 0.996 | 125.6 | 9.28
+| 1.434 |
+| A_H80_L1024_d8 | 80 | 1x8 + 1024 | 87.4 | 87.6 | 0.998 | 136.9 | 9.24
+| 1.564 |
+| A_H80_L1024_d16 | 80 | 1x16 + 1024 | 114.8 | 114.9 | 0.999 | 172.5 |
+9.24 | 1.501 |
+| A_H80_L2048_d1 | 80 | 1 + 2048 | 156.3 | 156.9 | 0.996 | 188.5 | 9.28
+| 1.201 |
+| A_H80_L2048_d2 | 80 | 1x2 + 2048 | 158.9 | 158.7 | 1.001 | 180.2 |
+9.28 | 1.135 |
+| A_H80_L2048_d4 | 80 | 1x4 + 2048 | 158.7 | 158.6 | 1.001 | 197.6 |
+9.24 | 1.246 |
+| A_H80_L2048_d8 | 80 | 1x8 + 2048 | 158.7 | 158.3 | 1.003 | 209.1 |
+9.24 | 1.321 |
+| A_H80_L2048_d16 | 80 | 1x16 + 2048 | 159.5 | 159.5 | 1.000 | 239.5 |
+9.24 | 1.501 |
+| A_H80_L4096_d0 | 80 | 4096 | 219.3 | 219.4 | 1.000 | 247.4 | 9.28 |
+1.128 |
+| A_H80_L4096_d1 | 80 | 1 + 4096 | 219.7 | 220.0 | 0.999 | 286.1 | 9.24
+| 1.301 |
+| A_H80_L4096_d2 | 80 | 1x2 + 4096 | 219.6 | 219.6 | 1.000 | 325.0 |
+9.28 | 1.480 |
+| A_H80_L4096_d4 | 80 | 1x4 + 4096 | 219.9 | 219.9 | 1.000 | 344.7 |
+9.28 | 1.568 |
+| A_H80_L4096_d8 | 80 | 1x8 + 4096 | 220.2 | 220.3 | 1.000 | 355.6 |
+9.28 | 1.614 |
+| A_H80_L4096_d16 | 80 | 1x16 + 4096 | 246.0 | 247.7 | 0.993 | 385.7 |
+9.28 | 1.557 |
+| A_H40_L1024_d1 | 40 | 1 + 1024 | 47.1 | 47.1 | 1.000 | 90.7 | 9.28 |
+1.925 |
+| A_H40_L1024_d2 | 40 | 1x2 + 1024 | 47.1 | 47.1 | 1.000 | 102.5 | 9.28
+| 2.176 |
+| A_H40_L1024_d4 | 40 | 1x4 + 1024 | 55.3 | 55.3 | 1.000 | 103.2 | 9.28
+| 1.865 |
+| A_H40_L1024_d8 | 40 | 1x8 + 1024 | 55.4 | 55.7 | 0.994 | 86.3 | 9.24 |
+1.550 |
+| A_H40_L1024_d16 | 40 | 1x16 + 1024 | 67.6 | 67.5 | 1.002 | 108.5 |
+9.24 | 1.609 |
+| A_H40_L2048_d1 | 40 | 1 + 2048 | 75.8 | 75.7 | 1.001 | 186.4 | 9.28 |
+2.462 |
+| A_H40_L2048_d2 | 40 | 1x2 + 2048 | 75.5 | 75.5 | 1.000 | 134.0 | 9.28
+| 1.775 |
+| A_H40_L2048_d4 | 40 | 1x4 + 2048 | 75.8 | 75.7 | 1.000 | 178.1 | 9.28
+| 2.352 |
+| A_H40_L2048_d8 | 40 | 1x8 + 2048 | 93.0 | 92.6 | 1.005 | 122.0 | 9.24
+| 1.318 |
+| A_H40_L2048_d16 | 40 | 1x16 + 2048 | 92.7 | 93.4 | 0.993 | 137.5 |
+9.24 | 1.472 |
+| A_H40_L4096_d1 | 40 | 1 + 4096 | 119.8 | 120.3 | 0.995 | 178.2 | 9.28
+| 1.481 |
+| A_H40_L4096_d2 | 40 | 1x2 + 4096 | 119.6 | 120.0 | 0.997 | 202.9 |
+9.28 | 1.691 |
+| A_H40_L4096_d4 | 40 | 1x4 + 4096 | 119.9 | 120.4 | 0.996 | 322.2 |
+9.28 | 2.675 |
+| A_H40_L4096_d8 | 40 | 1x8 + 4096 | 120.5 | 120.3 | 1.002 | 198.1 |
+9.28 | 1.647 |
+| A_H40_L4096_d16 | 40 | 1x16 + 4096 | 127.4 | 127.6 | 0.998 | 210.5 |
+9.24 | 1.650 |
+| A_H24_L1024_d1 | 24 | 1 + 1024 | 36.9 | 36.9 | 1.000 | 77.6 | 9.24 |
+2.106 |
+| A_H24_L1024_d2 | 24 | 1x2 + 1024 | 37.1 | 37.0 | 1.002 | 90.1 | 9.24 |
+2.436 |
+| A_H24_L1024_d4 | 24 | 1x4 + 1024 | 37.6 | 37.4 | 1.004 | 94.2 | 9.24 |
+2.518 |
+| A_H24_L1024_d8 | 24 | 1x8 + 1024 | 37.9 | 38.1 | 0.995 | 102.4 | 9.28
+| 2.687 |
+| A_H24_L1024_d16 | 24 | 1x16 + 1024 | 46.1 | 46.4 | 0.995 | 81.9 | 9.24
+| 1.767 |
+| A_H24_L1024_d32 | 24 | 1x32 + 1024 | 63.5 | 63.2 | 1.005 | 103.1 |
+9.24 | 1.632 |
+| A_H24_L1024_d64 | 24 | 1x64 + 1024 | 99.6 | 99.1 | 1.004 | 156.2 |
+9.28 | 1.575 |
+| A_H24_L2048_d1 | 24 | 1 + 2048 | 47.1 | 47.1 | 1.000 | 102.4 | 9.28 |
+2.174 |
+| A_H24_L2048_d2 | 24 | 1x2 + 2048 | 55.3 | 55.3 | 1.001 | 127.7 | 9.28
+| 2.310 |
+| A_H24_L2048_d4 | 24 | 1x4 + 2048 | 55.4 | 55.6 | 0.996 | 114.2 | 9.24
+| 2.055 |
+| A_H24_L2048_d8 | 24 | 1x8 + 2048 | 56.9 | 56.4 | 1.008 | 176.1 | 9.28
+| 3.122 |
+| A_H24_L2048_d16 | 24 | 1x16 + 2048 | 60.0 | 60.2 | 0.997 | 98.4 | 9.28
+| 1.634 |
+| A_H24_L2048_d32 | 24 | 1x32 + 2048 | 92.4 | 92.4 | 1.000 | 118.7 |
+9.28 | 1.285 |
+| A_H24_L4096_d1 | 24 | 1 + 4096 | 76.0 | 75.8 | 1.002 | 168.9 | 9.28 |
+2.227 |
+| A_H24_L4096_d2 | 24 | 1x2 + 4096 | 76.0 | 75.8 | 1.002 | 204.2 | 9.28
+| 2.693 |
+| A_H24_L4096_d4 | 24 | 1x4 + 4096 | 75.8 | 75.8 | 1.000 | 152.9 | 9.28
+| 2.017 |
+| A_H24_L4096_d8 | 24 | 1x8 + 4096 | 81.7 | 81.5 | 1.003 | 321.5 | 9.28
+| 3.945 |
+| A_H24_L4096_d16 | 24 | 1x16 + 4096 | 93.5 | 93.4 | 1.001 | 124.9 |
+9.24 | 1.337 |
+| A_H20_L1024_d1 | 20 | 1 + 1024 | 36.9 | 36.9 | 1.000 | 76.1 | 9.28 |
+2.063 |
+| A_H20_L1024_d4 | 20 | 1x4 + 1024 | 36.9 | 36.9 | 1.000 | 86.8 | 9.28 |
+2.354 |
+| A_H20_L1024_d16 | 20 | 1x16 + 1024 | 44.7 | 44.8 | 0.998 | 72.8 | 9.28
+| 1.625 |
+| A_H20_L1024_d32 | 20 | 1x32 + 1024 | 55.3 | 55.3 | 1.000 | 92.2 | 9.28
+| 1.667 |
+| A_H20_L1024_d64 | 20 | 1x64 + 1024 | 86.2 | 86.1 | 1.001 | 138.2 |
+9.24 | 1.605 |
+| A_H20_L2048_d16 | 20 | 1x16 + 2048 | 55.3 | 55.3 | 1.000 | 86.0 | 9.28
+| 1.554 |
+| A_H20_L2048_d32 | 20 | 1x32 + 2048 | 73.7 | 73.7 | 1.000 | 108.2 |
+9.24 | 1.467 |
+| **40 additional workloads** | | | | | | | | |
+| A_H80_L1024_d0 | 80 | 1024 | 83.1 | 83.1 | 1.000 | 98.3 | 9.28 | 1.183
+|
+| A_H80_L1024_d32 | 80 | 1x32 + 1024 | 160.0 | 114.7 | 1.395 | 257.3 |
+9.24 | 2.243 |
+| A_H80_L1024_d64 | 80 | 1x64 + 1024 | 236.3 | 135.2 | 1.748 | 384.9 |
+9.24 | 2.848 |
+| A_H80_L2048_d0 | 80 | 2048 | 153.6 | 153.6 | 1.000 | 180.0 | 9.28 |
+1.172 |
+| A_H80_L2048_d32 | 80 | 1x32 + 2048 | 215.0 | 184.7 | 1.164 | 297.5 |
+9.24 | 1.610 |
+| A_H80_L2048_d64 | 80 | 1x64 + 2048 | 305.7 | 210.6 | 1.452 | 457.2 |
+9.24 | 2.171 |
+| A_H80_L4096_d32 | 80 | 1x32 + 4096 | 304.2 | 304.8 | 0.998 | 426.1 |
+9.24 | 1.398 |
+| A_H80_L4096_d64 | 80 | 1x64 + 4096 | 414.4 | 351.4 | 1.179 | 604.9 |
+9.24 | 1.722 |
+| A_H40_L1024_d0 | 40 | 1024 | 46.7 | 46.8 | 0.998 | 70.3 | 9.28 | 1.502
+|
+| A_H40_L1024_d32 | 40 | 1x32 + 1024 | 96.5 | 96.3 | 1.002 | 151.6 |
+9.24 | 1.573 |
+| A_H40_L1024_d64 | 40 | 1x64 + 1024 | 157.2 | 81.0 | 1.940 | 239.0 |
+9.24 | 2.949 |
+| A_H40_L2048_d0 | 40 | 2048 | 75.0 | 74.9 | 1.003 | 146.0 | 9.28 |
+1.950 |
+| A_H40_L2048_d32 | 40 | 1x32 + 2048 | 117.6 | 117.5 | 1.001 | 171.7 |
+9.24 | 1.461 |
+| A_H40_L2048_d64 | 40 | 1x64 + 2048 | 178.3 | 108.0 | 1.651 | 259.7 |
+9.24 | 2.405 |
+| A_H40_L4096_d0 | 40 | 4096 | 119.4 | 119.4 | 1.001 | 244.0 | 9.28 |
+2.044 |
+| A_H40_L4096_d32 | 40 | 1x32 + 4096 | 159.1 | 158.8 | 1.002 | 227.2 |
+9.24 | 1.430 |
+| A_H40_L4096_d64 | 40 | 1x64 + 4096 | 223.9 | 151.9 | 1.474 | 301.3 |
+9.24 | 1.983 |
+| A_H24_L1024_d0 | 24 | 1024 | 36.9 | 36.9 | 1.000 | 61.5 | 9.28 | 1.667
+|
+| A_H24_L2048_d0 | 24 | 2048 | 47.1 | 47.1 | 1.000 | 108.3 | 9.28 |
+2.300 |
+| A_H24_L2048_d64 | 24 | 1x64 + 2048 | 112.8 | 113.0 | 0.998 | 169.6 |
+9.24 | 1.501 |
+| A_H24_L4096_d0 | 24 | 4096 | 75.8 | 75.8 | 1.000 | 156.3 | 9.28 |
+2.062 |
+| A_H24_L4096_d32 | 24 | 1x32 + 4096 | 103.2 | 101.8 | 1.014 | 143.0 |
+9.28 | 1.405 |
+| A_H24_L4096_d64 | 24 | 1x64 + 4096 | 138.8 | 138.7 | 1.000 | 194.2 |
+9.28 | 1.400 |
+| A_H20_L1024_d0 | 20 | 1024 | 36.9 | 36.9 | 1.000 | 57.5 | 9.28 | 1.561
+|
+| A_H20_L1024_d2 | 20 | 1x2 + 1024 | 36.9 | 36.9 | 1.000 | 89.9 | 9.28 |
+2.438 |
+| A_H20_L1024_d8 | 20 | 1x8 + 1024 | 37.0 | 37.0 | 1.000 | 102.4 | 9.24
+| 2.771 |
+| A_H20_L2048_d0 | 20 | 2048 | 46.5 | 46.4 | 1.003 | 100.3 | 9.28 |
+2.163 |
+| A_H20_L2048_d1 | 20 | 1 + 2048 | 47.1 | 47.1 | 1.000 | 100.1 | 9.28 |
+2.125 |
+| A_H20_L2048_d2 | 20 | 1x2 + 2048 | 47.1 | 47.1 | 1.000 | 126.8 | 9.28
+| 2.691 |
+| A_H20_L2048_d4 | 20 | 1x4 + 2048 | 47.1 | 47.1 | 1.000 | 114.1 | 9.28
+| 2.422 |
+| A_H20_L2048_d8 | 20 | 1x8 + 2048 | 55.3 | 55.3 | 1.000 | 181.8 | 9.28
+| 3.288 |
+| A_H20_L2048_d64 | 20 | 1x64 + 2048 | 96.5 | 97.0 | 0.995 | 151.6 |
+9.24 | 1.563 |
+| A_H20_L4096_d0 | 20 | 4096 | 66.8 | 66.8 | 1.001 | 147.5 | 9.28 |
+2.209 |
+| A_H20_L4096_d1 | 20 | 1 + 4096 | 66.8 | 66.8 | 1.001 | 163.8 | 9.28 |
+2.454 |
+| A_H20_L4096_d2 | 20 | 1x2 + 4096 | 66.9 | 66.9 | 1.000 | 195.8 | 9.28
+| 2.929 |
+| A_H20_L4096_d4 | 20 | 1x4 + 4096 | 66.8 | 66.7 | 1.001 | 146.7 | 9.24
+| 2.200 |
+| A_H20_L4096_d8 | 20 | 1x8 + 4096 | 67.5 | 67.5 | 1.000 | 125.7 | 9.28
+| 1.864 |
+| A_H20_L4096_d16 | 20 | 1x16 + 4096 | 75.8 | 75.8 | 1.000 | 133.6 |
+9.24 | 1.763 |
+| A_H20_L4096_d32 | 20 | 1x32 + 4096 | 92.8 | 92.5 | 1.004 | 142.9 |
+9.24 | 1.546 |
+| A_H20_L4096_d64 | 20 | 1x64 + 4096 | 118.2 | 117.6 | 1.005 | 176.5 |
+9.24 | 1.501 |
+| **Geomean, 147 target workloads** | | | | | 1.000 | | | 1.788 |
+| **Geomean, 40 additional workloads** | | | | | 1.082 | | | 1.918 |
+| **Geomean, all 187 workloads** | | | | | 1.017 | | | 1.815 |
+| **Minimum, all 187 workloads** | | | | | 0.993 (A_H40_L2048_d16) | | |
+1.089 (A_H80_L65536_d0) |
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai
+-->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+* Added hybrid prefill on supported Blackwell GPUs, allowing eligible
+one-token sequences to run through a specialized route while other
+sequences use the standard prefill path.
+* Hybrid planning considers workload characteristics and falls back to
+the standard plan when hybrid execution is unsuitable.
+* Added one-token prefill support for FP32, BF16, and FP16, including
+state-pool handling.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai -->
+
+---------
+
+Co-authored-by: Yingyi Huang <averyh@nvidia.com>
 
 ### [20f6c8b](https://github.com/flashinfer-ai/flashinfer/commit/20f6c8be73bfad01636445688333aa60bb52d869)
 
@@ -7748,8 +9634,8 @@ Co-authored-by: Alex Yang <aleozlx@gmail.com>
 
 - **描述**: A unified inference and post-training framework for accelerated video generation.
 - **语言**: Python
-- **星标数**: 4870
-- **最后更新**: 2026-12-03T19:18:27Z
+- **星标数**: 4871
+- **最后更新**: 2026-12-04T04:10:28Z
 
 ## 提交统计
 
@@ -7772,47 +9658,41 @@ Co-authored-by: Alex Yang <aleozlx@gmail.com>
 
 - **描述**: 🤗 Diffusers: State-of-the-art diffusion models for image, video, and audio generation in PyTorch.
 - **语言**: Python
-- **星标数**: 35010
-- **最后更新**: 2026-12-03T20:45:15Z
+- **星标数**: 35015
+- **最后更新**: 2026-12-04T05:57:52Z
 
 ## 提交统计
 
 - **昨日提交总数**: 3
 - **提交者数量**: 3
-- **主要提交者**: regisss, Sylvan Liu, Sayak Paul
+- **主要提交者**: Sylvan Liu, regisss, Sayak Paul
 
 ## AI分析总结
 
 ## huggingface/diffusers 昨日提交分析
 
 ### 1. 主要更新类型
+- **Bug修复**：2条（缓存机制修复、文本编码器 offload 钩子修复）
+- **基础设施/CI**：1条（Intel XPU 夜间测试流水线）
+- 无功能新增或大规模重构，整体属于**质量维护与生态扩展**批次。
 
-- **Bug修复**（2条）：TaylorSeer 缓存修复、MiniMax-H3 卸载钩子修复
-- **基础设施/CI增强**（1条）：Intel XPU 夜间 CI 工作流新增
+### 2. 关键变更点及与项目方向的关系
+- **TaylorSeer 缓存无上下文场景修复 (#15328)**：确保采样加速缓存在未提供上下文时正常工作。这延续了项目对推理加速特性的持续打磨——diffusers 长期致力于让扩散模型采样更快、更稳，缓存类优化是其性能路线图的重要组成。
+- **MiniMax-H3/Qwen3-VL 文本编码器调用方式修正 (#15395)**：将 `text_encoder.model(...)` 改为顶层 `text_encoder(...)`，使 accelerate 的 offload 钩子（尤其是 diffusers 的分组卸载）正常触发，修复了嵌入张量滞留 CPU 的显存问题。这体现了项目对**大模型 + 内存高效加载**这一核心方向的持续关注——diffusers 支持的模型越来越大，CPU offload 是消费级硬件运行的关键。
+- **Intel XPU 夜间 CI (#15434)**：新增 XPU 后端的 nightly 测试工作流，与常规 nightly 任务对齐。这表明项目在**硬件生态多元化**上迈出一步，从 NVIDIA/CPU 扩展到 Intel GPU 加速支持。
 
-### 2. 关键变更点与项目方向的关系
-
-- **TaylorSeer 缓存修复**（#15328）：使 TaylorSeer 缓存在无上下文场景下也能正常工作。TaylorSeer 是 diffusers 中用于扩散模型加速的缓存策略，此前在缺少 context 参数时会失效。这属于对推理加速路径的健壮性修复，与项目"提供高效扩散模型推理"的核心目标一致。
-
-- **Intel XPU 夜间 CI**（#15434）：新增针对 Intel XPU 硬件的夜间测试工作流，使用 `diffusers-cli env` 环境管理，测试任务与常规夜间测试对齐。这体现了项目持续扩展多硬件后端支持的战略方向，将 Intel 加速卡纳入持续集成体系。
-
-- **MiniMax-H3 文本编码器卸载修复**（#15395）：此前 `get_qwen3vl_prompt_embeds` 直接调用 `text_encoder.model(...)` 并手动触发 accelerate 的 `_hf_hook`，导致仅在顶层 forward 执行的钩子（如 diffusers 的组卸载机制）无法运行，嵌入结果错误地留在 CPU 上。修复方案改为调用 `text_encoder(...)` 顶层接口并传入 `logits_to_keep=1`，既保证了 hidden_states 的位级一致性，又使卸载钩子正常生效。
-
-### 3. 对项目的影响和潜在意义
-
-- **内存管理可靠性提升**：MiniMax-H3 的修复直接解决了大规模模型（Qwen3-VL 文本编码器）在资源受限环境下嵌入计算的设备放置错误问题，避免了用户在低显存设备上遇到的静默性能退化。
-- **硬件生态扩展**：Intel XPU CI 的加入意味着 Intel 加速硬件将获得持续的回归测试保障，降低了多后端支持的维护风险，对下游依赖 diffusers 的 Intel 优化生态（如 OpenVINO、IPEX）是重要信号。
-- **缓存策略健壮性**：TaylorSeer 缓存修复减少了特定调用模式下的边缘情况崩溃，提升了推理加速功能的可用性。
+### 3. 对项目的影响与潜在意义
+- 内存相关修复直接惠及使用 MiniMax-H3(-Image) 等多模态大模型的用户，避免隐性显存浪费，降低 OOM 风险。
+- 缓存修复提升了推理加速功能的健壮性，减少边缘场景下的失败率。
+- XPU CI 为 Intel GPU 支持提供持续回归保障，是新硬件后端走向正式支持的前置信号，有助于扩大用户与贡献者基数。
 
 ### 4. 值得关注的技术点
+- **钩子机制的层级问题**：手工调用 `model(...)` 会绕过 `_hf_hook`，仅顶层 forward 才触发——这是使用 accelerate 时易踩的陷阱，修复具有示范意义。
+- **精度等价性验证**：提交说明 `hidden_states[50]` 逐位一致且 LM head 仅处理 1 个 token（`logits_to_keep=1`），体现了对行为不变性的严谨论证。
+- **CI 即产品**：夜间流水线与 `diffusers-cli env` 的整合，说明工具链与测试基建同步演进。
 
-- **顶层 forward 调用的重要性**：MiniMax-H3 修复揭示了一个关键架构模式——在使用 accelerate 的 offload hooks 时，必须通过模型的顶层 forward 接口调用，而非内部子模块。这是因为 hooks 的执行依赖于 forward 的入口点，直接操作底层模块会导致钩子静默失效。这一模式值得所有 diffusers 模型实现者注意。
-- **`logits_to_keep` 参数的巧妙运用**：通过限制语言模型头只计算一个 token 的 logits，既保持了 hidden_states 的数值一致性，又避免了不必要的计算开销，体现了对 Qwen3-VL 架构的深入理解。
-- **多硬件 CI 的对齐策略**：XPU CI 与常规夜间测试任务保持对齐，确保了测试覆盖的一致性。
-
-### 5. 基于项目背景的影响
-
-作为 HuggingFace 的核心扩散模型库，diffusers 一直致力于降低扩散模型的使用门槛并支持广泛的硬件后端。本批提交虽规模较小，但三个方向分别对应了项目的三大支柱：**推理性能**（缓存修复）、**硬件兼容性**（XPU CI）和**资源效率**（卸载钩子修复）。其中 MiniMax-H3 的修复最具实践价值，它确保了新型多模态模型（MiniMax-H3 依赖的 Qwen3-VL 文本编码器）在内存受限场景下能正确使用 diffusers 的卸载机制，这对模型的大规模部署和社区采用具有直接的推动作用。
+### 5. 结合项目背景对整体发展的影响
+README 显示 diffusers 是 Apache 2.0 许可的 HuggingFace 官方扩散模型库，目标是让先进生成模型易用且高效。本批提交虽规模不大，但精准覆盖了三大支柱：**性能（缓存）、效率（内存卸载）、可移植性（XPU 硬件）**。它们共同强化了项目"在多样化硬件上稳定高效运行各类扩散模型"的长期定位，为后续更多多模态模型与非 NVIDIA 平台的正式支持奠定了质量与基建基础。
 
 ## 详细提交记录
 
@@ -7889,8 +9769,8 @@ Signed-off-by: Sylvan Liu <Sylvan.Liu@amd.com>
 
 - **描述**: Enjoy the magic of Diffusion models!
 - **语言**: Python
-- **星标数**: 13461
-- **最后更新**: 2026-12-03T18:09:44Z
+- **星标数**: 13462
+- **最后更新**: 2026-12-04T00:47:04Z
 
 ## 提交统计
 
@@ -7913,52 +9793,184 @@ Signed-off-by: Sylvan Liu <Sylvan.Liu@amd.com>
 
 - **描述**: SGLang is a high-performance serving framework for large language models and multimodal models.
 - **语言**: Python
-- **星标数**: 39356
-- **最后更新**: 2026-12-03T21:24:36Z
+- **星标数**: 39371
+- **最后更新**: 2026-12-04T05:53:01Z
 
 ## 提交统计
 
-- **昨日提交总数**: 124
-- **提交者数量**: 77
-- **主要提交者**: Thanh Huynh, qiuhongchen, Alex Nails
+- **昨日提交总数**: 142
+- **提交者数量**: 80
+- **主要提交者**: Richard Wang, Junlin Wu, jacky.cheng
 
 ## AI分析总结
 
-# sgl-project/sglang 昨日 124 个提交合并分析
+# SGLang 昨日提交分析总结（共 142 条）
 
-## 一、主要更新类型
+## 一、主要更新类型分布
 
-昨日提交以**性能优化和 Bug 修复**为主（合计约占六成），辅以功能新增（约 20 条）和重构（约 10 条），其余为文档、测试与 CI 改进。更新覆盖 Diffusion 模型加速、MoE、注意力内核、投机解码、PD 分离、HiCache、多硬件适配等核心模块。
+- **性能优化**约 24 条，绝大部分集中在扩散模型推理路径，其次为缓存合并、prefill 流水线与硬件加速。
+- **重构**约 20 条，核心围绕调度器采样、DeepSeek-V4 数据并行/张量并行传输层复用、MoE/注意力内核解析与内存缓存路径。
+- **Bug 修复**约 26 条，覆盖采样数值、多模态、AMD/ROCm、NPU、投机解码、分布式调度等。
+- **功能新增**约 12 条，包括 GGUF 草稿模型、PD 协商协议、AutoRound 量化、HiCache 文件后端、NPU W4A4 MoE 等。
+- 其余为文档、CI 与清理类提交。
 
-## 二、关键变更
+## 二、关键变更与项目方向
 
-**Diffusion 推理冲刺**：围绕 HiDream、SANA-WM、Qwen-Image、Wan、Flux2 等模型，引入可中断 CUDA graph、分组注意力、融合卷积与 KV 缓存协调，同时为 inkling2 做 source-group 权重重排以消除 prefill 3 倍 FLOPs 浪费，为 muse-spark 打通 H200 的 W4A16 MoE + 融合注意力 + 序列并行整链路服务路径。
+**扩散模型全面提速**：围绕 HiDream-O1、SANA-WM、Wan、Qwen-Image、Flux2、LongCat 等模型，通过 CUDA Graph 重放、分组注意力/SDPA 融合、缓存复用与内核融合降低生成延迟，契合"多模态快速推理"核心目标。
 
-**模型级作用域重构**：#55050–#55054 等一组提交将 MoE 后端、共享专家布局、线性注意力内核、draft MoE 统一到 model scope 解析，消除运行时重复解析；DeepSeek-V4/TBO 系列把 DP 返回选择、shard 布局、异步 gather 从层边界抽为共享组件，为后续模型复用通用传输路径。
+**调度与采样重构**：移除 delayed sampling、非投机重叠步置于采样屏障之后，简化并发采样逻辑；overlap 开关、prompt 裁剪等调度器修复降低线上长尾故障。
 
-**投机解码走向生产**：EAGLE/DFlash 草稿模型扩展（含 Nemotron）、bundled draft revision、混合步语法行采样竞态修复、MoE runner 纳入 weight_cache 兼容检查，显著提升结构化输出正确性与权重缓存健壮性。
+**DP/TBO 传输层收敛**：将 DP 分片布局、异步 gather、返回选择器抽为共享组件，V4 与 layer_boundary 各路径复用同一套逻辑，消除重复代码并配套回归测试。
 
-**分布式与生态集成**：PD 分离拒绝 n>1、处理缺失 bootstrap poll 状态，`/route` 协商传输后端与线版本，权重缓存协议版本检查，向 Dynamo 发布 DRAM 驻留信息，rust-server 支持外部 router 选择 encoder。
+**多硬件生态扩展**：AMD（gfx942/950/1250、CK bpreshuffle GEMM、carv2 all-reduce）、NVIDIA（Hopper/SM120）、Intel AutoRound、华为 NPU（全局缓存、W4A4 MoE 量化）、CPU（融合内核、扩散模型 Ulysses SP）全面适配。
 
-**跨硬件铺开**：NVIDIA SM100/103、SM120 FA4、Marlin MXFP4 与 marlin 正确性修复；AMD gfx942/950/1250/1151 的 FP8 GEMM 与确定性 MoE；Ascend NPU W4A4 MoE 与多模态缓存；Intel AutoRound 与 CPU 算子融合。
+**分布式与缓存体系**：PD 新增传输后端协商与 wire version 协议、preabort 通知 decode、hicache 写回页合并、KVShard 文件后端、KV 下放公共管理器，系统构建生产级分层缓存与弹性分离架构。
 
-**缓存与显存**：KV pool 行追踪、staged write-back 合并连续页、HiSparse 消除 DSA index-K 冗余内存以提升 decode 批量容量。
+**新模型与量化生态**：Gemma-4、DeepSeek-V4.1、Kimi-K3、Minimax-M3、Hy4-Flash 等持续跟进；Nemotron Bolt GGUF 草稿、MXFP4 Marlin、NVFP4 在线量化强化低比特与投机解码能力。
 
-## 三、项目影响
+## 三、对项目的影响
 
-性能层面，Diffusion 微优化、prefill FLOPs 削减与 W4A16 量化直接降低图像生成和 serving 成本；作用域重构与 V4 模块化降低新模型接入门槛；跨硬件修复与 CI 提升（NPU 测试拆分、wheel 构建提速）使项目进入"多后端并行维护"阶段，向多硬件生产可用演进。PD 分离与投机解码的完善进一步夯实 disaggregated serving 能力，强化 SGLang 作为高性能、多模态、多硬件统一推理平台的护城河。
+大量调度、采样、disaggregation 修复直接提升稳定性；四平台与十余个前沿模型的覆盖加速多元硬件生产就绪；CUDA Graph、GEMM 打包、缓存共享等微优化累积推高性能天花板。DP/TBO 重构降低维护成本，文档修正与 CI 改善（Python 3.12 venv、BUILD_JOBS）提升 1.0 版本可用性与贡献门槛。整体上，SGLang 正从推理引擎向多硬件、多模型、生产级调度的全栈 LLM 推理服务底座演进。
 
 ## 四、值得关注的技术点
 
-- **可中断 CUDA graph**：在 HiDream、SANA-WM、Gemma4 多模态 prefill 中实现低开销动态形状。
-- **source-group 权重布局**：通过数据流重构避免重复计算，是 kernel 级优化的典型手法。
-- **调度器丢弃已 tokenize 文本**：rank 广播前裁剪 prompt，降低多卡通信量。
-- **enable_overlap 开关替换**：以消费方真实依赖替代布尔开关，接口设计值得借鉴。
-- **投机采样采样屏障**：修复混合步竞态，保障结构化输出正确性。
-- **megakernel 恢复 Kimi K3 DSpark 视图**：多条激进优化分支并行需靠修复保持一致性。
-- 大量提交带 Claude/Gemini/Copilot 等 AI 协作署名，AI 辅助开发已深度融入合并流程。
+- CUDA Graph 在可中断去噪与预热长度重放中的应用。
+- TBO 子层 `tbo_padded_len` 边界与元数据前缀所有权设计；`dp_gather_async` 的 attention-TP 特殊路径。
+- `MoeRowTransport`/`MoeFinalize` 对 MoE 求和的显式完成与对称内存注册。
+- 符号形状安全（MoE biased top-k、FA3 max_seqlen_k）与协议版本化（PD 协商、weight_cache 校验）。
+- CPU fused add-norm 尊重残差 stride、torch.compile graph break 消除。
+- 多处提交由 Claude、Gemini、Cursor 等 AI 协作完成，反映 AI 辅助开发在该仓库已常态化且质量较高。
+
+这些工作共同夯实了调度、内存与配置管理底层架构，拓展了异构硬件与多模态场景，为更复杂的并行策略和量化方案奠定了可持续迭代的基础。
 
 ## 详细提交记录
+
+### [f71f159](https://github.com/sgl-project/sglang/commit/f71f159f834d7982ef85604674f941b6826b3a78)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-03T23:56:28Z
+- **提交信息**: [Refactor] scheduler: Remove delayed sampling (#54849)
+
+### [74a0c90](https://github.com/sgl-project/sglang/commit/74a0c90a71980923f81ee87f3c46bb9b6812d127)
+
+- **作者**: Chengze Fan
+- **时间**: 2026-12-03T23:54:51Z
+- **提交信息**: [Fix] [AMD] platform: Avoid initializing HIP during SAIL detection (#54954)
+
+### [b4fbfd3](https://github.com/sgl-project/sglang/commit/b4fbfd3ee61d377b4990a2522f16d3dd6d336a63)
+
+- **作者**: Chengze Fan
+- **时间**: 2026-12-03T23:54:26Z
+- **提交信息**: [Perf] [AMD] model-runner: Skip the default Kimi K3.1 cuBLASLt sweep on ROCm (#54955)
+
+### [e9fe51c](https://github.com/sgl-project/sglang/commit/e9fe51cf4be873912befae007807b3a1f6bb3cdf)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-03T23:53:51Z
+- **提交信息**: [Refactor] scheduler: Sample non-speculative overlap steps behind the sampling barrier (#54834)
+
+### [1c7783e](https://github.com/sgl-project/sglang/commit/1c7783e797f55f21c60d76f7a01e0e75807f64e5)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-03T23:50:34Z
+- **提交信息**: [Fix] sampling: Let -inf-masked logits pass the async Inf probe (#55163)
+
+### [267f0c2](https://github.com/sgl-project/sglang/commit/267f0c257a332309f7b813d56a5d238c5359da8a)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-03T23:41:56Z
+- **提交信息**: [Doc] docs: Fix four more statements that do not match the code (#55162)
+
+### [3670c32](https://github.com/sgl-project/sglang/commit/3670c321823b20dc110ed772e187fff5f4829333)
+
+- **作者**: DarkSharpness
+- **时间**: 2026-12-03T23:37:28Z
+- **提交信息**: [Fix] tests: Stop patching the removed shard-size check in test_storage_inventory (#55117)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [a054153](https://github.com/sgl-project/sglang/commit/a054153832a4c5525bd48f3ae573cf619a9ce856)
+
+- **作者**: Yichi Zhang
+- **时间**: 2026-12-03T23:36:43Z
+- **提交信息**: [Doc] docs: Fix defaults, choices and descriptions that do not match the code (#54652)
+
+### [79f7ce4](https://github.com/sgl-project/sglang/commit/79f7ce419a01e93be2c9423e81d13af0d9c5dc15)
+
+- **作者**: Yichi Zhang
+- **时间**: 2026-12-03T23:36:17Z
+- **提交信息**: [Doc] docs: Fix commands and examples that fail on 1.0 (#54651)
+
+### [486ba57](https://github.com/sgl-project/sglang/commit/486ba57cee9415abfa6ee7c8e595741195050d6b)
+
+- **作者**: rystewart-nvidia
+- **时间**: 2026-12-03T23:12:58Z
+- **提交信息**: [Feat] nemotron_labs_diffusion: Add AR and block-diffusion support (#48943)
+
+Signed-off-by: Ryan Stewart <rystewart@nvidia.com>
+Co-authored-by: Po-Han Huang <pohanh@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Richard Wang <wangrichard08@gmail.com>
+Co-authored-by: Po-Han Huang (NVIDIA) <53919306+nvpohanh@users.noreply.github.com>
+
+### [130865d](https://github.com/sgl-project/sglang/commit/130865ddbeaf5b0f44b0f0a6076a3df8f5a81926)
+
+- **作者**: Mick
+- **时间**: 2026-12-03T23:06:23Z
+- **提交信息**: [Fix] VLM: Preserve Qwen and Kimi image geometry across EPD (#55100)
+
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+
+### [51fcd12](https://github.com/sgl-project/sglang/commit/51fcd1273536db46d81d732ed9782cf43f4256eb)
+
+- **作者**: WenhaoZhang
+- **时间**: 2026-12-03T22:58:26Z
+- **提交信息**: [Feat] diffusion/ming: Support Ming-Image-0.2-Design-Layer (#54998)
+
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+
+### [8513053](https://github.com/sgl-project/sglang/commit/85130539044a488bb66fdc515bd49cc86f5613b3)
+
+- **作者**: Vladimir (Vova) Vagaytsev
+- **时间**: 2026-12-03T22:54:09Z
+- **提交信息**: [Fix] [AMD] custom-all-reduce: Support expandable segments (#49339)
+
+### [e02e8ce](https://github.com/sgl-project/sglang/commit/e02e8ce8727b5a62d4c0955d714cd676f71a535c)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-03T22:46:10Z
+- **提交信息**: [Refactor] pd: Hold a parked request's KV send in the common KV manager (#54814)
+
+### [1498c8e](https://github.com/sgl-project/sglang/commit/1498c8e4f507236591d3572cdf3acdcf461e6710)
+
+- **作者**: Liangsheng Yin
+- **时间**: 2026-12-03T22:35:55Z
+- **提交信息**: [Perf] pd: Split DCP relayout sends into pack windows in the transfer workers (#54812)
+
+### [ea5d801](https://github.com/sgl-project/sglang/commit/ea5d801e7baed3828c067109f4ff8bd3511a40d3)
+
+- **作者**: Kedi Wu
+- **时间**: 2026-12-03T22:35:31Z
+- **提交信息**: [Perf] diffusion: Cosmos3 simulation model perf optimization (#50961)
+
+Co-authored-by: Kedi Wu <kediw@nvidia.com>
+Co-authored-by: Richard Wang <wangrichard08@gmail.com>
+
+### [93382da](https://github.com/sgl-project/sglang/commit/93382da504a9fc0ff12e0ff0c98e174ae9bc8788)
+
+- **作者**: Mick
+- **时间**: 2026-12-03T22:28:24Z
+- **提交信息**: [Doc] diffusion: Separate request batching from HunyuanImage edit controls (#55125)
+
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+
+### [5a7d5a5](https://github.com/sgl-project/sglang/commit/5a7d5a53e46b6b1b95489c72f1dfaad316b53764)
+
+- **作者**: em-dreyer
+- **时间**: 2026-12-03T21:51:27Z
+- **提交信息**: [CI] test-kits: Report their metrics through dump_metric (#51710)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 ### [eaaa052](https://github.com/sgl-project/sglang/commit/eaaa052363a0d4ea0a01778dd5fe68420c73c9be)
 
@@ -8905,28 +10917,33 @@ Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 ## AI分析总结
 
-## 主要更新类型
-- **功能新增**：异步 Ulysses 头分块（head-chunk）流水线并行、可选 FlashInfer FA2 后端、分布式 RFC 文档
-- **文档更新**：缓存集成 skill 的技术评审结论修正、发布流程规范、分布式指导文档
-- **重构**：模块与配置项重命名（`ulysses_a2a` → `ulysses_head_chunk`，UA2A → UHC）
+## 昨日提交分析总结
 
-## 关键变更点及与项目方向的关系
-- **异步 Ulysses 头分块**（#1460）是核心变更：按头组对 QKVO 做流水线化 All-to-All 通信，可与 SDPA、FlashAttention、FFPA 组合，并新增 FlashInfer FA2 懒加载后端。这直接对应 README 中"Cache、Parallelism、Quantization、CPU Offload"四大能力里的**并行（Parallelism）**方向，补全了张量并行之外的上下文并行（CP）深度优化。
-- **Z-Cache 评审结论**（#1468）：记录 Z-Cache 不值得集成——其 6.22 倍是 FLOPs 指标，实际墙钟仅 2.93 倍，且在同等墙钟下被 TaylorSeer N=6 碾压。这体现了项目对**缓存（Cache）**技术选型的务实态度：以真实端到端性能为准，而非论文宣传数字。
-- **发布流程规范**（#1462）：要求发布必须从 main 分支开始，属于工程治理强化。
+### 1. 主要更新类型
+- **功能新增**：分布式注意力的重大增强（异步 Ulysses 头分块流水线、FlashInfer FA2 后端）
+- **重构**：分布式模块重组与配置键重命名
+- **文档/知识库更新**：Z-Cache 技术评估、分布式 RFC 文档、技能库修正
+- **流程规范**：发布流程约束（必须从 main 分支开始）
 
-## 对项目的影响和潜在意义
-- 头分块将通信与计算按头维度切分，各组数学上独立、无需跨组 softmax/LSE 合并（区别于 Ring Attention），显著降低 A2A 开销，提升大模型推理的并行效率。
-- 移除对专用 FFPA A2A kernel 的硬依赖、引入通用通信器，增强了后端可移植性和可维护性。
-- 评审 skill 的沉淀使未来缓存技术选型有据可依，避免引入"纸面加速"的伪优化。
+### 2. 关键变更点与项目方向的关系
+- **核心变更**：将 Ulysses A2A 通信按头组（head group）流水化，并与原生 SDPA、FlashAttention、FFPA 组合，实现"头分块"（Head Chunk）范式。这直接服务于 cache-dit 作为 DiT 推理引擎的**并行（Parallelism）**核心目标。
+- **通信与计算正交性**：头分块仅切分头轴，QKVO 保留完整序列，各组独立、无需跨组 softmax/LSE 合并（区别于 Ring Attention）——这是重要的算法设计洞察。
+- **Z-Cache 评估**：结论为"不值得集成"，揭露其 6.22x 是 FLOPs 指标、实际墙钟仅 2.93x，且在同等墙钟下被朴素 TaylorSeer N=6 压制。同时纠正了已记录的错误事实（N=4 数字不存在、默认融合是线性而非 Hermite），体现了技术选型的严谨性。
+- **RFC-001**：记录 UAA × 量化通信 × 头分块在逻辑上正交、可复用，为未来扩展铺路。
 
-## 值得关注的技术点
-1. **头分块的数学独立性**：仅切分头轴、序列保持完整，故无需跨组归一化合并，简化了与量化通信等正交技术的组合（RFC-001 已记录该组合的可行性）。
-2. **通信-计算重叠调度**的细化与文档化，是异步并行正确性的关键。
-3. **FLOPs 与墙钟的差距**被明确写入决策记录，是性能工程的重要教训。
+### 3. 对项目的影响和潜在意义
+- 显著提升**多卡推理的通信效率与灵活性**：头分块使注意力后端可插拔（SDPA/Flash/FFPA/FlashInfer），并支持自动调度与多 rank 位级一致测试，增强生产可用性。
+- Z-Cache 的否定结论避免了低效集成，**保护了工程带宽**，同时知识库纠错保证后续决策准确。
+- 发布流程规范降低了发版风险。
 
-## 对项目发展的整体影响
-这些提交表明 cache-dit 正在从"功能堆叠"走向"架构精细化"：并行模块通过重构变得统一、可扩展，缓存选型建立在严谨评测之上，发布流程也趋于规范。结合 README 定位的 PyTorch 原生 DiT 推理引擎目标，本批提交在并行能力和工程治理两方面夯实了基础设施，为后续集成量化通信等正交优化铺平了道路，整体推动项目向高性能、可维护的生产级推理引擎演进。
+### 4. 值得关注的技术点
+- **通信状态与布局独立管理**：专门的 communicator 抽象，移除对 FFPA A2A 内核的硬依赖，降低耦合。
+- **FlashInfer FA2 后端**：懒加载 B1 dense 适配器，提供独立 SDPA 参考测试，便于验证正确性。
+- **位级（bitwise）多 rank 覆盖测试**：分布式改动的高可靠性保障。
+- **命名演进**：`UA2A → UHC`（Ulysses Head Chunk），配置键更语义化。
+
+### 5. 对项目发展的整体影响
+结合 README，cache-dit 是面向 DiT 的 PyTorch 原生推理引擎，主打缓存、并行、量化与 CPU offload。本批提交在**并行维度**上迈出关键一步：将异步 Ulysses 从单一 FFPA 路径泛化为可组合的头分块框架，并引入 FlashInfer 后端扩展硬件/库兼容性，为后续"UAA × 量化通信"的组合优化（RFC-001）奠定基础。同时，Z-Cache 与技能库的修正反映了项目以**实测墙钟性能为准**的务实工程文化。总体上，这些提交强化了 cache-dit 在多卡高效推理上的技术壁垒，推动其向更通用、更可扩展的分布式 DiT 推理平台演进。
 
 ## 详细提交记录
 
@@ -9004,47 +11021,89 @@ Add references/RFC.md to track future distributed directions; RFC-001 records UA
 
 - **描述**: A high-throughput and memory-efficient inference and serving engine for LLMs
 - **语言**: Python
-- **星标数**: 98135
-- **最后更新**: 2026-12-03T21:02:33Z
+- **星标数**: 98160
+- **最后更新**: 2026-12-04T05:56:13Z
 
 ## 提交统计
 
-- **昨日提交总数**: 89
-- **提交者数量**: 69
-- **主要提交者**: ChengYM, amasin2111, Nick Hill
+- **昨日提交总数**: 93
+- **提交者数量**: 72
+- **主要提交者**: jiaji-huang, zibuyu, lijipeng
 
 ## AI分析总结
 
-# vLLM 昨日提交分析（共 89 条）
+# vLLM 昨日提交分析（共 93 条）
 
 ## 1. 主要更新类型
-- **Bug 修复**占比最高（约 30 条），涵盖注意力机制、多模态、KV Offload、LoRA/MoE、Rust 前端等。
-- **性能优化**约 15 条，涉及采样、MoE、KV 缓存、模型加载与注意力内核。
-- **硬件/平台适配**密集：ROCm、XPU、NVIDIA（gfx950、SM100、MI300/325/350/355X）、MoRIIO。
-- **CI/构建**约 15 条，测试稳定性与流水线加固。
-- **功能新增**：新模型、新注意力后端、RL 与投机解码特性。
+
+性能优化占比最高，约 20 条，覆盖采样、MoE 内核、KV 写入、注意力与传输协议；Bug 修复约 30 条，涉及注意力、多模态、KV 卸载、FlexAttention、批处理与 Rust 前端；功能新增与模型/硬件支持约 15 条；CI 与依赖治理约 15 条；其余为分层 LM head、XPU 稀疏 MLA 等重构。
 
 ## 2. 关键变更与项目方向
-vLLM 目标是"人人可用的快速、低成本 LLM 服务"，本日提交直接支撑该目标：
-- **快**：Triton top-k/top-p 内核提速约 3 倍（#66792）、Gemma4 仅对 logit 行计算（#69422）、模型加载流式灌入 GPU（#71321）、MoE Triton 回退阈值提升（#66562）。
-- **省**：KV Offload 分层计时与 P2P 释放冗余存储（#70052）、PP 微批容量按等待请求 token 计（#70906）。
-- **普惠**：ROCm MXFP4/大步长 MoE、gfx950 单 wave KV 写入、XPU 稀疏 MLA 重构与 W8A8 FP8 内核优先。
-- **稳定**：SWA skip_page_size_padded 修正（#70961）、EPLB 重复分配修复（#71076）、ModernBertDecoder 中间 PP 阶段修复（#71442）、FlexAttention 块 mask 跨编译构建保留。
 
-## 3. 影响与潜在意义
-Rust 前端进入密集打磨期（DeepSeek V3.2 reasoning 保留、Qwen3 Coder 工具调用、top_k=-1、KVCR 指标导出、线程回收），正走向生产就绪。KV Offload 指标与 pending 事件上报（#71179/#70192）使大规模部署监控更完整。CI 加固（死代码检查、禁止 torch.cuda API、冷启动 MoE 编译超时、ROCm 测试跳过）降低回归风险、加快合并节奏。Mamba 前缀缓存与 P/D 分离的交互（#70941）、Mooncake 连接器在 checkpoint 处切断负载、EC 连接器紧凑 NIXL 内存描述符，优化分离式部署效率。
+- **投机解码持续深化**：分层 LM head 草稿头（#67300）、HY-V4 草稿层 KV 别名、草稿继承 SWA skip 修复、Mooncake 存储不计入草稿长度，围绕低延迟生成的健壮性。
+- **KV 分层与卸载体系完善**：分层查找同步计数器、P2P prefiller 释放、layout 校验、EC Connector 压缩 NIXL 描述符（#71317）、前缀缓存切分优化（#70941）、命中区间合并（#68845），并首次在连接器中处理 Mamba 前缀缓存，使 KV/Offload 成为分布式长上下文服务的关键基础设施。
+- **硬件生态扩张**：AMD/ROCm 最密集——gfx950 KV 写入、MXFP4 MoE（#71570）、DSv4.1 大步 MoE、Llama-3.3-70B FP8 与 Qwen3-235B MXFP4 配方、gfx115x 内核；Intel XPU 重构稀疏 MLA、FP8 内核选择；NVIDIA 侧有 Elastic EP CuteDSL、runai_streamer 流式加载，降低对单一 CUDA 依赖。
+- **Rust 前端成熟化**：线程回收、token 级工具调用匹配、top_k=-1 兼容、transfer 参数转发、KVCR 指标导出，正走向生产可用的 disaggregated serving 与 Anthropic 兼容 API。
+- **CI 质量门禁**：unref 死代码检查进 pre-commit、禁用 torch.cuda 的 Ruff 规则、Transformers 升级至 5.25.1。
+
+## 3. 对项目的影响
+
+投机解码与 MoE 量化路径的多轮修复提升 DeepSeek、Qwen、MiniMax 等主流模型的生产稳定性；采样提速（Exact Triton top-k/top-p，约 3 倍，#66792）与 MoE 阈值调整直接降低延迟；ROCm/XPU 配方补齐扩大可服务硬件覆盖面；RL 路由共享 cache_salt、NCCL M2N 加载计划补强训练与多模态场景；CI 加固支撑高频合并节奏，降低主干回归风险。
 
 ## 4. 值得关注的技术点
-- **投机解码**：HY-V4 DFlash 草稿层 KV 别名可写（#71212）、Elastic EP CuteDSL 精度修复（#71423）。
-- **注意力后端**：新增 CAKE（FlashInfer FMHA）后端（#71023）、FlashInfer CuTeDSL megakernel EP 组引导（#70564）、gfx115x 16-token tile。
-- **量化**：MXFP4 W4A16 MoE 走 oracle 路径（#71570）、FP8 通道量化类型修正（#69390）、AMD PTPC FP8 配方（#68682）。
-- **构建系统**：CUDA 内核按编译器/架构声明源文件（#71625），提升多架构编译可维护性。
-- **AI 协作开发**：约七成提交由 AI agent 参与，项目工作流已深度融入 AI 辅助编程。
 
-## 5. 对项目发展的影响
-vLLM 三线并进：一是持续榨取 NVIDIA/AMD/Intel 全平台性能红利，扩大"fast"边界；二是通过 Rust 前端与 KV 分层卸载把"cheap"落到服务层与显存经济性；三是以大量 CI 与精度修复夯实工程质量，保障高频迭代下的可靠性。整体上，项目正从"跑得快"向"生产级多硬件推理平台"演进，为更大规模的长上下文、MoE 与投机解码负载做准备，并为推理—训练一体化的长期路线持续铺路。
+- **Exact Triton top-k/top-p**：语义精确且可移植，有望替代部分 CUDA 专用路径。
+- **CAKE FlashInfer FMHA 后端**（#71023）：新增注意力后端，提供自动调优空间。
+- **PP microbatch 计入等待请求 token**（#70906）：影响流水线并行调度公平性。
+- **Gemma4 末层仅计算 logit 行**（#69422）、**iHC 序列并行阈值可配置**（#70108）：长上下文与大规模集群调优旋钮。
+- **MXFP4 oracle 统一路由**（#71570）与 **AITER Triton**（#69179）：量化 MoE 后端收敛为单一路径。
+- **CuteDSL 缩放后精度修复**（#71423）：弹性专家并行数值正确性关键。
+- **warmup 块 ID 限定 KV 块池**（#67084）、**FlexAttention 块掩码跨编译保留**（#63985）：易被忽视的稳定性修复。
+- **AI 代理协作常态化**：绝大多数提交含 Claude/Codex/vllm-agent 共同署名，需持续关注人工审查质量保障。
+
+## 5. 结合 README 的整体影响
+
+README 定位 vLLM 为"人人可用的简易、快速、廉价 LLM 服务"。昨日工作从三维度推进该目标：**速度**上通过投机解码、采样内核、流式加载压低延迟；**廉价**上通过 MXFP4/FP8 量化与多后端支持降低成本；**广度**上通过新增模型、Rust 前端兼容与多硬件 CI 扩大可用场景。项目正从"功能跑通"迈向"极致性能与生产可靠性"阶段，重点强化长上下文、P/D 分离与多硬件部署三条主线，为下一阶段生产级大规模服务奠定基础。
 
 ## 详细提交记录
+
+### [3c944dc](https://github.com/vllm-project/vllm/commit/3c944dca58f9c27f69f93841e48d1113b394b660)
+
+- **作者**: jiaji-huang
+- **时间**: 2026-12-03T23:42:01Z
+- **提交信息**: [Spec Decode] Hierarchical LM head for drafters (#67300)
+
+Signed-off-by: Jiaji Huang <jiajih@nvidia.com>
+Co-authored-by: Codex <noreply@openai.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [d2e7151](https://github.com/vllm-project/vllm/commit/d2e7151d46c7d249d28137155d3eb7d1decae9f9)
+
+- **作者**: Stu Cao
+- **时间**: 2026-12-03T22:57:36Z
+- **提交信息**: [KV Connector][Bugfix] Mooncake store: do not count scheduled spec-decode drafts in a new request's save length (#68262)
+
+Signed-off-by: Stu Cao <stu@primeintellect.ai>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [3c5c1dc](https://github.com/vllm-project/vllm/commit/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7)
+
+- **作者**: Fangzhou Ai
+- **时间**: 2026-12-03T22:44:18Z
+- **提交信息**: [Governance] Add Fangzhou-Ai as committer for AMD GPU / ROCm (#71683)
+
+Signed-off-by: Fangzhou Ai <fangzhou.ai@amd.com>
+
+### [8d23ff1](https://github.com/vllm-project/vllm/commit/8d23ff10df2347e1bee7aa75fb00a8a018cefae4)
+
+- **作者**: Andreas Karatzas
+- **时间**: 2026-12-03T21:43:32Z
+- **提交信息**: [ROCm][Misc] Keep the indexer gather despecialization to the per-chunk sizes (#71149)
+
+Signed-off-by: Andreas Karatzas <akaratza@amd.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
 
 ### [1bb0da2](https://github.com/vllm-project/vllm/commit/1bb0da2fcfb298d2050fc6f1a103a6b8da0182cd)
 
@@ -9933,48 +11992,70 @@ Co-authored-by: vllm-agent <claw@inferact.ai>
 
 - **描述**: A framework for efficient model inference with omni-modality models
 - **语言**: Python
-- **星标数**: 8096
-- **最后更新**: 2026-12-03T20:28:40Z
+- **星标数**: 8104
+- **最后更新**: 2026-12-04T04:16:19Z
 
 ## 提交统计
 
-- **昨日提交总数**: 19
-- **提交者数量**: 10
-- **主要提交者**: 汪志鹏, Honghan Zhu, Dong1017
+- **昨日提交总数**: 21
+- **提交者数量**: 12
+- **主要提交者**: Nick Cao, mooncake2026, Weiming Liao
 
 ## AI分析总结
 
-## vllm-omni 昨日提交分析（第 1/1 批，共 19 条）
+# vllm-omni 昨日提交分析
 
-### 1. 主要更新类型
-- **功能新增**（约 8 条）：新模型与工作流接入、量化能力、前端交互。
-- **Bug 修复**（约 5 条）：覆盖提示词校验、缓存释放、配置保留等稳定性问题。
-- **CI/构建与依赖维护**（约 5 条）：测试编排优化、依赖升级、环境兼容性处理。
-- **硬件适配**（约 2 条）：Ascend/NPU 生态跟进。
+## 1. 主要更新类型
 
-### 2. 关键变更点及与项目方向的关系
-- **Hy-Nomas 实时视频系列**：一次性落地实时视频撤销（one-segment undo）、历史采样策略、FP8 PixelUMM 解码、演示端键盘/触控相机控制，形成从模型推理到前端交互的完整链路，直接呼应项目"omni-modality 模型服务"的实时多模态定位。
-- **新视觉模型扩展**：SAM 3D Body（3D 人体估计）与 Depth Anything 3（深度/相机估计）加入，拓展了 3D 感知这一非生成式能力边界，符合"omni"愿景。
-- **生成与推理优化**：移除 vendored FlowMatch Euler 调度器（去重上游代码）、HunyuanImage 3.0 在线 MoE 量化、Diffusers 升级至 0.42.1，体现"fast and cheap"的服务目标。
-- **稳定性加固**：Ming-Image 非法提示词改为客户端错误而非崩溃、Minimax-H3 缓存泄漏修复、INC 升级保留派生配置，减少生产环境故障面。
+- **功能新增**（约 8 条）：新模型/能力支持（Hy-Nomas、SAM 3D、Depth Anything 3、启动基准测试、工作流）
+- **Bug 修复**（约 5 条）：崩溃防护、缓存泄漏、配置保留、空间先验保留
+- **CI/构建**（约 4 条）：依赖升级（Diffusers 0.42.1）、测试重排、环境兼容性
+- **重构**（1 条）：移除内置 FlowMatch Euler 调度器
+- **回滚**（1 条）：revert NPU mindiesd 版本升级（同日又升级，形成反复）
 
-### 3. 对项目的影响与潜在意义
-- 实时视频能力与前端控制打通，显著提升演示与交互式场景的可用性。
-- 新模型接入扩大了服务覆盖面，FP8 量化与调度器精简降低推理成本。
-- 测试重排、mock 更新、CUDA IPC 条件跳过提升了 CI 可靠性，加快合并节奏。
-- NPU Dockerfile 与 mindiesd 升级强化了华为昇腾硬件生态支持，利于国产化部署推广。
+## 2. 关键变更点与项目方向的关系
 
-### 4. 值得关注的技术点
-- **FP8 PixelUMM 解码**：在 Hy-Nomas 上以低精度换取吞吐，是量化落地的样板。
-- **在线 MoE 量化（Ascend）**：硬件感知的动态量化方案，具可移植参考价值。
-- **调度器去 vendoring**：减少与上游 diffusers 的维护负担，降低版本漂移风险。
-- **空间先验保留（GLM-Image 256px）**：提示图像尺寸相关的隐式条件易被忽略，属易复现的精度类 bug。
-- **pidfd_getfd 条件跳过**：针对不同内核版本的可移植性防御式编程。
+- **Hy-Nomas 系列是本日绝对主线**，横跨模型（undo 操作、历史采样策略、FP8 PixelUMM 解码）、前端（键盘/触控相机控制的流式 demo）。这是面向实时视频交互的多模态能力，直接服务于 README 所述"easy, fast, cheap omni-modality model serving"目标——让交互式视频模型可被低成本部署与操控。
+- **新视觉模型接入**（SAM 3D 人体估计、Depth Anything 3 深度/相机估计）扩展了"omni-modality"的边界，从生成式扩展到感知/3D 估计。
+- **启动基准测试（Startup Benchmarking）** 提供服务启动性能度量，与"fast and cheap"的定位一致。
+- **硬件适配**：Ascend NPU 上 HunyuanImage 3.0 的在线 MoE 量化、NPU Docker 依赖调整，体现对国产硬件生态的持续投入。
 
-### 5. 结合 README 项目背景的发展影响
-README 强调"Easy, fast, and cheap omni-modality model serving"，本批提交从三个维度推进该目标：**Easy**——前端控制、工作流模板（ControlNet Union WF-06）与错误处理降低使用门槛；**fast/cheap**——FP8、MoE 量化与调度器精简直接压缩延迟和成本；**omni**——Hy-Nomas 实时视频、3D 人体/深度估计持续填充多模态矩阵。同时 CI 与 NPU 侧的维护性投入保证了项目在多硬件、多依赖环境下的可持续演进。总体而言，这批提交标志着项目在实时交互能力和硬件生态覆盖上迈出实质一步，为后续更完整的 omni 服务栈奠定了基础。
+## 3. 对项目的影响和潜在意义
+
+- 实时视频交互链路（Hy-Nomas）在一天内从模型后端到前端 demo 多点补全，说明该方向正快速收敛为可用产品能力，是项目差异化竞争的关键。
+- FP8 量化与在线 MoE 量化双管齐下，降低推理成本，强化"cheap serving"承诺。
+- Bug 修复集中于健壮性：Ming-Image 畸形 prompt 不再拖垮编排器、MP4 预编码缓存释放、INC 升级保留配置——显著提升生产环境稳定性。
+- 移除 vendored 调度器改用上游实现，减少维护负担并保持与 Diffusers 生态同步（同日升级至 0.42.1）。
+
+## 4. 值得关注的技术点
+
+- **Hy-Nomas 采用 FP8 PixelUMM 解码**：像素级 FP8 量化在视频解码路径的应用，是低比特视觉生成的前沿实践。
+- **one-segment undo 与归档历史采样策略**：实时视频的交互式回退机制，涉及采样状态管理，技术复杂度较高。
+- **AI 辅助开发痕迹明显**：多条提交出现 Codex、Claude 等 co-author，反映项目已大规模采用 AI 协作开发流程。
+- **mindiesd 版本同日升级又回滚**（#11612 升级、#11630 revert）：提示 NPU 依赖升级存在兼容性风险，需关注后续处理。
+- **pidfd_getfd 条件跳过 expandable CUDA IPC**：对老内核环境的兼容性保护。
+
+## 5. 对项目发展的影响
+
+结合 README 定位，这批提交显示项目正沿三条主线推进：一是**深化实时交互式视频模型**（Hy-Nomas 全栈完善），使其成为招牌能力；二是**拓宽模态覆盖面**（3D、深度估计），兑现 omni-modality 承诺；三是**夯实工程质量**（基准测试、CI 稳定性、依赖治理、健壮性修复），支撑"everyone"都能用的易用性目标。整体来看，项目处于功能快速扩张与工程质量并重的健康阶段，NPU 支持的反复调整则提示跨硬件适配仍是需要持续关注的风险点。
 
 ## 详细提交记录
+
+### [bb35947](https://github.com/vllm-project/vllm-omni/commit/bb35947c6c629b495ed214e26d21544eaeec2761)
+
+- **作者**: Weiming Liao
+- **时间**: 2026-12-03T23:33:27Z
+- **提交信息**: Revert "[NPU] Bump mindiesd from 3.3.1 to 3.3.3 in NPU Dockerfiles" (#11630)
+
+Signed-off-by: Weiming Liao <liaowm5@gmail.com>
+
+### [6a1c41b](https://github.com/vllm-project/vllm-omni/commit/6a1c41bf18e8edd564116cbd0224845058dbd367)
+
+- **作者**: Alex Brooks
+- **时间**: 2026-12-03T21:40:26Z
+- **提交信息**: [Feature] Support Startup Benchmarking (#11059)
+
+Signed-off-by: Alex Brooks <albrooks@redhat.com>
 
 ### [4e007c8](https://github.com/vllm-project/vllm-omni/commit/4e007c8ad56c89291ad759754c5a011f60379c5b)
 

@@ -7,8 +7,8 @@
 ## 总体统计
 
 - **活跃仓库数**: 8/12
-- **总提交数**: 272
-- **平均提交/仓库**: 22.7
+- **总提交数**: 303
+- **平均提交/仓库**: 25.2
 - **有README的仓库**: 12/12
 
 ## AI综合分析
@@ -21,90 +21,148 @@
 
 | 指标 | 数值 |
 |------|------|
-| 活跃仓库数量 | **8** 个 |
-| 总提交数 | **272** 条 |
+| **活跃仓库数量** | 8 个 |
+| **总提交数** | 302 条 |
 
-提交量分布：sglang（124）> vllm（89）> vllm-omni（19）> flashinfer（30）> VeOmni / cache-dit / diffusers（各 3）> VideoX-Fun（1）
+**提交量排名：**
 
-**一句话总结**：昨日是**LLM 推理引擎大爆发的一天**——SGLang 与 vLLM 双双提交近百条，FlashInfer 密集修复量化内核，核心主题围绕 **MoE、投机解码、量化精度与确定性训练** 展开。
+| 排名 | 仓库 | 提交数 |
+|------|------|--------|
+| 1 | sgl-project/sglang | 142 |
+| 2 | vllm-project/vllm | 93 |
+| 3 | flashinfer-ai/flashinfer | 37 |
+| 4 | vllm-project/vllm-omni | 21 |
+| 5 | ByteDance-Seed/VeOmni | 3 |
+| 6 | vipshop/cache-dit | 3 |
+| 7 | huggingface/diffusers | 3 |
+| 8 | aigc-apps/VideoX-Fun | 1 |
 
 ---
 
 ## 2. 按仓库分类的更新要点
 
-### 🔹 vllm-project/sglang（124 commits）
-- **投机解码成为主战场**：大量提交围绕 Speculative Decoding、EAGLE 多层草稿、STANDALONE 草稿构建展开，还补充了 per-model 的 MoE 与线性注意力选择文档。
-- **MoE 架构重构**：退役 draft MoE 的 swap contexts，改为在 model scope 中按模型读取配置——MoE 推理路径正在标准化。
-- *结合 README*：SGLang 主打"fast inference for LLMs and multimodal models"，这批更新直接强化其**投机解码性能与 MoE 兼容性**，与其快速推理定位高度一致。
+### 📦 sgl-project/sglang（142 提交）
+**项目目标：** 大语言模型和多模态模型的快速推理引擎
 
-### 🔹 vllm-project/vllm（89 commits）
-- **构建系统**：CUDA kernel 源文件声明改为按编译器+架构列表管理，提升多 arch 构建灵活性。
-- **核心调度**：PP（流水线并行）微批上限改为统计等待请求的已计算 token，优化流水线利用率。
-- **ROCm/MoE**：支持在单体 MXFP4 experts 上捕获 routed experts——**AMD 平台 MoE 支持持续补全**。
-- *结合 README*：vLLM 的高吞吐目标正通过调度与硬件后端（ROCm）双线推进。
+- **大规模重构：** 移除延迟采样（delayed sampling）调度机制，优化调度器架构
+- **AMD ROCm 深度适配：** 多个提交涉及 AMD 平台的 HIP 初始化、cuBLASLt 兼容性、SAIL 检测等，表明项目正大力拓展 AMD GPU 支持
+- **142 条提交的极高活跃度**，反映出 SGLang 正处于快速迭代期，推理引擎竞争日趋激烈
 
-### 🔹 flashinfer-ai/flashinfer（30 commits）
-- **量化精度修复密集**：MXFP8 块缩放边界值（2^-127）、mm_mxfp8_mxfp4 权重 32 字节对齐校验（SM100/SM103）、NVFP4 4over6 recipe 的 batch-invariant 类实现。
-- **Cake MoE / MNNVL MoE** 通信算子修复。
-- *结合 README*：FlashInfer 作为 LLM 推理内核库，这批提交是典型的**低比特量产后端打磨**，对 FP4/MXFP4 生态落地很关键。
+### 📦 vllm-project/vllm（93 提交）
+**项目目标：** 高性能大模型推理与服务引擎
 
-### 🔹 ByteDance-Seed/VeOmni（3 commits）
-- **NPU MoE 性能**：跳过未使用的 NPU grouped matmul 梯度计算（ops, perf）。
-- **新模型支持**：SeedOmni 中加入 **DeepSeek-V4.1-Flash** 训练支持（含配置与文档）。
-- **确定性训练**：全确定性链路打通到 FlashAttention，并加入 strict mode。
-- *结合 README*：VeOmni 的目标是"model-centric distributed recipe zoo"，DeepSeek-V4.1-Flash 支持直接扩展其配方库覆盖面；确定性训练是可复现实验的基础。
+- **投机解码（Spec Decode）优化：** Hierarchical LM head for drafters 提升草稿头效率
+- **KV Cache 连接器修复：** Mooncake store 修复了投机解码草稿请求计数问题
+- **治理动态：** 新增 AMD GPU / ROCm 方向的 committer，与 SGLang 的 AMD 适配方向呼应
+- **93 条提交**表明 vLLM 生态持续高速运转，作为推理引擎标杆项目地位稳固
 
-### 🔹 vllm-project/vllm-omni（19 commits）
-- 实时视频的 Hy-Nomas 单段 undo（Model 层新增）；移除 vendored FlowMatch Euler scheduler（代码瘦身）；CI 测试顺序调整避免 fixture 重启。
-- 多模态/视频生成服务化持续演进。
+### 📦 flashinfer-ai/flashinfer（37 提交）
+**项目目标：** 高效推理内核与注意力机制库
 
-### 🔹 huggingface/diffusers（3 commits）
-- taylorseer cache 在无上下文时的修复；**Intel XPU nightly CI** 上线（新硬件后端验证）；MiniMax-H3 调用 Qwen3-VL 顶层 forward 以触发 offload hooks。
-- 稳定性与新硬件生态（XPU）双线小步迭代。
+- **注意力精度提升：** 支持 FP8 和 NVFP4 KV Cache 的 batch-invariant attention 类，紧跟量化推理趋势
+- **自动调优修复：** autotuner 在默认 runner 变更时触发重新调优，提升性能稳定性
+- **JIT 编译优化：** 修复并发 artifact 下载超时问题，改善用户体验
+- **37 条提交**显示 FlashInfer 在推理内核层面持续深耕，量化支持（FP8/NVFP4）是重点方向
 
-### 🔹 vipshop/cache-dit（3 commits）
-- **异步 Ulysses A2A 注意力**：新增 head chunk 的流水线化 Ulysses All-to-All，面向 PyTorch 原生的 DiT 推理加速。
-- 文档治理：Z-Cache 结论归档、release 流程规范化。
+### 📦 vllm-project/vllm-omni（21 提交）
+**项目目标：** 多模态模型推理（基于 vLLM 扩展）
 
-### 🔹 aigc-apps/VideoX-Fun（1 commit）
-- 仅更新 Minimax-H3 图片资源，无实质代码变更。
+- **启动基准测试：** 新增 Startup Benchmarking 功能，关注冷启动性能
+- **实时视频处理：** 新增 Hy-Nomas 单段撤销（one-segment undo）用于实时视频场景
+- **NPU Docker 回滚：** mindiesd 版本从 3.3.3 回滚至 3.3.1，表明 NPU 兼容性仍在磨合中
+
+### 📦 ByteDance-Seed/VeOmni（3 提交）
+**项目目标：** 以模型为中心的分布式训练配方库，支持任意模态模型训练
+
+- **NPU MoE 性能优化：** 跳过未使用的 NPU MoE grouped matmul 梯度，提升训练效率
+- **DeepSeek-V4.1-Flash 支持：** 在 SeedOmni 中集成最新 DeepSeek-V4.1-Flash 模型训练，保持前沿模型覆盖
+- **全量确定性（Full Determinism）：** 让确定性贯穿 FlashAttention 并引入严格模式，对可复现性要求高的场景至关重要
+
+### 📦 vipshop/cache-dit（3 提交）
+**项目目标：** PyTorch 原生的扩散模型推理加速（Cache-DiT）
+
+- **异步 Ulysses 通用化：** 新增 Head Chunk 机制，通用化流水线 Ulysses A2A attention，优化分布式注意力通信
+- **文档规范化：** 对 Z-Cache 进行分类与事实纠正，要求 release 从 main 分支开始
+
+### 📦 huggingface/diffusers（3 提交）
+**项目目标：** HuggingFace 官方扩散模型库
+
+- **Intel XPU 夜间 CI：** 新增 Intel XPU 平台的 nightly 测试工作流，扩展硬件支持矩阵
+- **TaylorSeer 缓存修复：** 无上下文场景下的兼容性修复
+- **MiniMax-H3 集成优化：** 调用 Qwen3-VL 文本编码器顶层 forward 以触发 offload hooks，优化内存管理
+
+### 📦 aigc-apps/VideoX-Fun（1 提交）
+**项目目标：** 视频生成模型系列（CogVideoX-Fun 等）
+
+- 仅 1 条提交：更新 Minimax-H3 相关图像资源，项目处于低活跃期
 
 ---
 
 ## 3. 技术趋势分析
 
-| 趋势 | 证据 |
-|------|------|
-| **MoE 是绝对热点** | sglang、vllm、FlashInfer、VeOmni 四个仓库均涉及 MoE（草稿 MoE、routed experts、grouped matmul、MNNVL 通信） |
-| **低比特量化进入细节打磨期** | FlashInfer 的 MXFP8/NVFP4 边界修复 + vLLM 的 MXFP4 ROCm 支持 → FP4/MXFP4 生态从"能跑"走向"跑对" |
-| **投机解码工程化** | sglang 集中重构 EAGLE/多层草稿路径，配套 per-model 配置文档化 |
-| **确定性与可复现性被重视** | VeOmni 打通 FlashAttention 确定性 + strict mode |
-| **硬件后端多元化** | vLLM 补 ROCm MoE、diffusers 上 Intel XPU CI、VeOmni 优化 NPU |
-| **视频/多模态推理加速** | cache-dit 的流水线 Ulysses、vllm-omni 的实时视频 undo |
+### 🔥 核心趋势
+
+| 趋势 | 具体表现 |
+|------|----------|
+| **AMD/ROCm 生态加速** | SGLang 大量 AMD 平台适配（HIP、cuBLASLt、SAIL），vLLM 新增 AMD committer，三大推理引擎均在布局 AMD GPU |
+| **量化推理深化** | FlashInfer 支持 FP8 和 NVFP4 KV Cache，量化精度与推理效率持续权衡优化 |
+| **投机解码（Spec Decode）成熟** | vLLM Hierarchical LM head、Mooncake store 修复，投机解码正从实验走向生产级 |
+| **多模态训练扩展** | VeOmni 集成 DeepSeek-V4.1-Flash，vllm-omni 新增实时视频处理，多模态能力持续强化 |
+| **训练确定性与可复现性** | VeOmni 全量确定性贯穿 FlashAttention，可复现性成为训练框架关键指标 |
+| **分布式注意力优化** | cache-dit 异步 Ulysses 通用化，大规模并行训练/推理的通信效率是共同痛点 |
+
+### 📊 活跃度分布
+- **推理引擎层**（sglang + vllm + flashinfer）：272 条提交，占总量 **90%**，推理引擎是当前开源最活跃赛道
+- **训练/数据层**（VeOmni + cache-dit）：6 条提交，规模较小但方向明确
+- **模型/应用层**（diffusers + VideoX-Fun）：4 条提交，处于稳定维护期
 
 ---
 
 ## 4. 值得关注的更新
 
-1. **SGLang 的 MoE draft 重构 + EAGLE 多层草稿修复**——投机解码配置从全局切换为 per-model，预示 SGLang 正为更精细的模型级优化铺路，影响其所有下游用户。
-2. **vLLM PP 微批上限改为 token 计数**——流水线并行调度策略变化，对长上下文高并发场景的吞吐可能有可感知影响。
-3. **VeOmni 支持 DeepSeek-V4.1-Flash 训练**——字节 Seed 配方库对最新 DeepSeek 架构的跟进，分布式训练社区可直接复用。
-4. **FlashInfer 的 SM100/SM103 对齐校验与 NVFP4 batch-invariant 类**——直接影响 Blackwell 平台上 FP4 推理的正确性与数值一致性。
-5. **cache-dit 流水线化 Ulysses A2A**——PyTorch 原生 DiT 推理的并行注意力实现，对长序列视频生成性能值得 benchmark。
+| 更新 | 重要性 | 理由 |
+|------|--------|------|
+| **SGLang 移除延迟采样重构** | ⭐⭐⭐ | 调度器架构级变更，可能影响下游用户的 API 行为，需要升级验证 |
+| **FlashInfer 支持 NVFP4 KV Cache** | ⭐⭐⭐ | NVFP4 是 Blackwell 架构关键量化格式，提前布局意味着推理内核的未来方向 |
+| **VeOmni 全量确定性 + FlashAttention** | ⭐⭐⭐ | 对科研团队和合规要求场景极其重要，可复现性从"锦上添花"变为"基本能力" |
+| **vLLM 新增 AMD/ROCm committer** | ⭐⭐ | 官方治理层面确认 AMD 支持的战略地位，ROCm 生态将获得更持续的投入 |
+| **VeOmni 集成 DeepSeek-V4.1-Flash** | ⭐⭐ | 字节 Seed 团队保持对最新模型的快速跟进，体现训练框架的时效性 |
+| **vllm-omni 启动基准测试** | ⭐⭐ | 冷启动性能是推理服务上线的关键指标，说明多模态推理正走向生产级 |
 
 ---
 
 ## 5. 建议关注的项目与潜在技术影响
 
-- **🔍 sglang（高优先）**：124 条提交的量级说明团队正在大规模迭代投机解码与 MoE 路径，建议关注其 1-2 天内是否发布版本，并对 EAGLE 草稿做回归测试。
-- **🔍 flashinfer（高优先）**：量化内核的正确性修复会向下游（vLLM、SGLang）传导，若有依赖 MXFP8/MXFP4 的生产负载，建议尽快同步。
-- **🔍 vllm（中高优先）**：ROCm MXFP4 支持 + PP 调度变更，AMD 部署方与流水线并行用户需评估。
-- **🆕 cache-dit（新项目观察）**：流水线 Ulysses 实现若效果良好，可能成为 DiT 长序列推理的参考方案。
-- **⚠️ VideoX-Fun**：昨日无实质更新，活跃度走低。
+### 🎯 高优先级关注
+
+**1. sgl-project/sglang**
+- **影响面：** 推理引擎竞争格局的变量
+- **关注点：** 142 条提交的高活跃度表明团队规模和迭代速度远超同类项目。调度器重构可能带来 API 兼容性变化，建议评估升级影响
+- **潜在影响：** 若 SGLang 持续保持此速度，可能进一步蚕食 vLLM 的市场份额
+
+**2. flashinfer-ai/flashinfer**
+- **影响面：** 底层推理内核标准
+- **关注点：** NVFP4 / FP8 KV Cache 支持将直接影响 NVIDIA 新硬件上的推理性能上限
+- **潜在影响：** FlashInfer 正在成为事实上的推理内核标准，其格式支持选择将引导整个生态的量化方向
+
+**3. ByteDance-Seed/VeOmni**
+- **影响面：** 多模态训练基础设施
+- **关注点：** DeepSeek-V4.1-Flash 集成 + 全量确定性，字节正在构建完整的多模态训练基础设施
+- **潜在影响：** 若 VeOmni 的确定性训练方案成熟，可能成为多模态训练的新基准
+
+### 🔍 中优先级关注
+
+**4. vllm-project/vllm**
+- 投机解码的生产化进展值得关注，Hierarchical LM head 方案若验证有效，将成为推理优化的标配
+
+**5. vipshop/cache-dit**
+- 异步 Ulysses 的通用化可能为大规模扩散模型推理带来显著加速，关注后续 benchmark 数据
 
 ---
 
-*报告基于各仓库昨日提交生成，提交内容摘要取自 commit message，建议结合具体 diff 做深入评审。*
+### 📌 总结
+
+> 今日开源 AI 基础设施领域的核心信号：**推理引擎赛道持续白热化（272/302 提交），AMD 生态加速崛起，量化格式向 FP8/NVFP4 演进，训练确定性成为新标配。** 建议技术团队重点关注 SGLang 的架构重构和 FlashInfer 的量化支持，这两者将直接影响未来数周的推理部署方案选择。
 
 ## 仓库详情
 
@@ -121,23 +179,25 @@
 
 ### [flashinfer-ai/flashinfer](https://github.com/flashinfer-ai/flashinfer)
 
-- **昨日提交**: 30
+- **昨日提交**: 37
 - **项目简介**: 已获取README摘要 (513 字符)
-- **示例提交**: fix(cake_moe_alltoall): MXFP8 block scales just above 2^-127 take byte 1 (#10350...
+- **示例提交**: fix(autotuner): retune when the v2 default runner changes (#9318)
+
+<!-- .github/...
 
 ### [vllm-project/vllm-omni](https://github.com/vllm-project/vllm-omni)
 
-- **昨日提交**: 19
+- **昨日提交**: 21
 - **项目简介**: 已获取README摘要 (513 字符)
-- **示例提交**: [Model] Add Hy-Nomas one-segment undo for realtime video (#11468)
+- **示例提交**: Revert "[NPU] Bump mindiesd from 3.3.1 to 3.3.3 in NPU Dockerfiles" (#11630)
 
-Signed-off-by...
+Si...
 
 ### [sgl-project/sglang](https://github.com/sgl-project/sglang)
 
-- **昨日提交**: 124
+- **昨日提交**: 142
 - **项目简介**: 已获取README摘要 (509 字符)
-- **示例提交**: [Doc] speculative: Document per-model MoE and linear-attention choices (#55093)...
+- **示例提交**: [Refactor] scheduler: Remove delayed sampling (#54849)...
 
 ### [vipshop/cache-dit](https://github.com/vipshop/cache-dit)
 
@@ -157,11 +217,11 @@ make ...
 
 ### [vllm-project/vllm](https://github.com/vllm-project/vllm)
 
-- **昨日提交**: 89
+- **昨日提交**: 93
 - **项目简介**: 已获取README摘要 (514 字符)
-- **示例提交**: [Build] Declare CUDA kernel sources with per-compiler arch lists (#71625)
+- **示例提交**: [Spec Decode] Hierarchical LM head for drafters (#67300)
 
-Signe...
+Signed-off-by: Jiaji H...
 
 ### [aigc-apps/VideoX-Fun](https://github.com/aigc-apps/VideoX-Fun)
 
