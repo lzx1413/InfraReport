@@ -43,28 +43,30 @@
 
 ## AI分析总结
 
-# VeOmni 昨日提交分析（3条记录）
+# VeOmni 昨日提交分析（第 1/1 批）
 
 ## 1. 主要更新类型
-本次提交以 **性能优化** 和 **功能新增** 为主，辅以 **确定性修复**，整体覆盖了训练效率、模型扩展和可复现性三个维度。
+- **性能优化**：跳过 NPU MoE grouped matmul 中未使用的梯度计算
+- **功能新增**：SeedOmni 支持 DeepSeek-V4.1-Flash 训练
+- **Bug 修复 / 稳定性增强**：确保全量确定性可覆盖 FlashAttention，并引入严格模式
 
-## 2. 关键变更点与项目方向的关系
-- **NPU MoE 梯度跳过优化（#1518）**：针对昇腾 NPU 后端的 MoE 分组矩阵乘法，跳过未使用的梯度计算。这直接服务于项目"扩展任意模态模型训练"的目标，特别是在国产硬件加速场景下降低冗余计算开销。
-- **DeepSeek-V4.1-Flash 训练支持（#1502）**：在 SeedOmni 框架中新增对 DeepSeek-V4.1-Flash 模型的训练能力，涵盖模型定义、配置和文档，体现了项目"以模型为中心"的配方库理念——持续扩展可支持的模型谱系。
-- **FlashAttention 确定性修复（#1530）**：修复训练确定性无法贯穿到 FlashAttention 层的问题，并新增严格模式开关。这对大规模分布式训练的可复现性至关重要。
+## 2. 关键变更点及与项目方向的关系
+- **NPU MoE 梯度跳过**：直接服务于项目核心目标——以"模型为中心的分布式配方"高效扩展多模态训练。MoE 是 VeOmni 支持的关键架构之一，而 NPU 是其多后端算力生态的重要组成。跳过无用梯度能显著降低显存与计算开销，属于典型的"分布式训练配方"层面的性能调优。
+- **DeepSeek-V4.1-Flash 支持**：将 SeedOmni 的模型覆盖范围扩展到 DeepSeek 最新的轻量/加速版本，契合 README 中"Scaling Any Modality Model Training"的愿景，也体现了项目作为模型配方库（Recipe Zoo）持续吸纳前沿模型的定位。
+- **确定性与严格模式**：通过让全量确定性真正触达 FlashAttention 并提供 strict 开关，解决了长序列/多模态训练中常见的非确定性来源，属于工程可靠性与可复现性的基础设施补强。
 
 ## 3. 对项目的影响和潜在意义
-- **训练效率**：NPU 上的 MoE 梯度优化将直接减少反向传播的计算量，对大规模 MoE 模型的训练吞吐有可量化的提升。
-- **模型覆盖广度**：新增 DeepSeek-V4.1-Flash 支持扩展了框架的模型生态，降低了用户接入新模型的门槛。
-- **工程可靠性**：确定性修复配合严格模式，使训练结果可精确复现，这是研究论文复现和工业级训练的基础保障。
+- 性能与显存收益直接转化为训练吞吐提升，降低大规模 MoE 训练的资源门槛。
+- 新模型接入使社区与企业用户能开箱即用地在 VeOmni 上微调/预训练 DeepSeek 系列，扩大了项目的实用生态。
+- 确定性修复提升了实验可复现性，对研究型用户和分布式调试场景意义重大，长期看有助于建立"可靠配方库"的声誉。
 
 ## 4. 值得关注的技术点
-- **MoE 分组矩阵乘法的梯度裁剪策略**：在保持计算图语义正确性的前提下跳过冗余梯度，体现了对硬件特性的深度适配。
-- **确定性严格模式设计**：FlashAttention 的非确定性算子通常在原子操作上产生随机性，修复涉及底层算子调度的确定性保证，技术难度较高。
-- **Cursor 协作开发**：两条提交均有 Cursor AI 协作标记，反映了 AI 辅助编码在该仓库中的深入应用。
+- **FlashAttention 的确定性语义**：注意力算子内部的原子加法与非确定归约是典型非确定来源，修复说明项目深入到了算子级别而非仅框架层。
+- **严格模式（strict mode）设计**：以开关形式暴露，兼顾"默认高性能"与"需要复现时严格确定性"的权衡，是成熟工程实践。
+- **MoE grouped matmul 的梯度稀疏性利用**：仅计算实际参与路由的专家梯度，是稀疏激活模型训练的通用优化手法，在 NPU 后端上实现更具挑战性。
 
-## 5. 对项目发展的综合影响
-这些提交延续了 VeOmni 作为"分布式训练配方库"的核心使命：在**硬件层面**（NPU MoE 优化）持续压榨性能，在**模型层面**（DeepSeek-V4.1-Flash）扩大支持范围，在**工程层面**（确定性修复）夯实可复现性基座。三者共同强化了项目在多模态大模型训练领域的基础设施地位，使框架在国产算力适配、模型扩展和生产级可靠性上形成更完整的闭环，进一步巩固其作为开源分布式训练框架的竞争力。
+## 5. 结合 README 背景的项目发展影响
+VeOmni 定位为"任意模态模型训练的分布式配方库"，这三条提交分别从**性能（NPU MoE 优化）、广度（新模型接入）、可靠性（确定性修复）**三个维度强化了这一目标，形成"跑得快、跑得广、跑得稳"的协同推进。同时，多个提交带有 Cursor 协作痕迹，反映了项目正积极采用 AI 辅助开发流程，这与 README 展示的文档化、模块化架构相呼应，预示着后续配方与后端支持可能以更快节奏迭代。整体而言，这些变更标志着 VeOmni 从"架构搭建期"向"生产级可用与生态扩展期"稳步过渡，巩固了其在多模态分布式训练开源生态中的竞争地位。
 
 ## 详细提交记录
 
@@ -127,8 +129,8 @@ Co-authored-by: Cursor <cursoragent@cursor.com>
 
 - **描述**: 📹 A more flexible framework that can generate videos at any resolution and creates videos from images. 
 - **语言**: Python
-- **星标数**: 2352
-- **最后更新**: 2026-12-03T22:19:29Z
+- **星标数**: 2353
+- **最后更新**: 2026-12-04T08:42:56Z
 
 ## 提交统计
 
@@ -138,33 +140,34 @@ Co-authored-by: Cursor <cursoragent@cursor.com>
 
 ## AI分析总结
 
-## 提交分析：VideoX-Fun 昨日提交（5ee6575）
+## 提交分析：aigc-apps/VideoX-Fun 昨日提交（第1/1批）
+
+**提交**：`5ee6575` — Update Minimax-H3 Image (#536)
+
+---
 
 ### 1. 主要更新类型
-- **文档/资源更新**：本次提交为 "Update Minimax-H3 Image (#536)"，属于 README 或文档中展示素材（示例图片/效果图）的更新，不涉及核心代码逻辑变更。
+- **资源/素材更新**（非代码逻辑变更）：更新与 Minimax-H3 相关的图像资源文件，属于仓库资源维护类提交。
 
-### 2. 关键变更点及与项目方向的关系
-- 主要更新了 MiniMax-H3 相关的展示图片，通常出现在模型介绍、示例效果对比或样例展示区域。
-- VideoX-Fun 是一个面向多模型（CogVideoX-Fun、Wan-Fun 等）的视频/图像生成应用集合，项目持续集成新的生成模型并展示其效果。此次更新表明项目正在跟进或完善 **MiniMax-H3** 这一模型的展示内容，与项目"持续扩充支持模型、保持文档与实际产出同步"的整体方向一致。
-- PR 编号 #536 说明这是经社区/内部评审的正式贡献，流程规范。
+### 2. 关键变更点及与项目整体方向的关系
+- 变更聚焦于 "Minimax-H3" 相关图片素材的替换或补充（很可能用于 README、文档示例或模型展示图）。
+- VideoX-Fun 是阿里 PAI 团队的 AIGC 视频生成应用集合（含 CogVideoX-Fun、Wan-Fun 等），项目持续集成新的视频/图像生成模型生态。此次更新表明项目正在**跟进或集成 Minimax 系列模型相关内容**，与项目"多模型 AIGC 应用汇聚"的方向一致。
+- 提交以 PR (#536) 形式合入，说明项目仍保持活跃的社区/内部协作流程。
 
 ### 3. 对项目的影响和潜在意义
-- **正面影响**：确保文档中的示例图片与最新模型产出保持一致，提升用户对 MiniMax-H3 能力的直观认知，降低试用门槛。
-- **潜在意义**：
-  - 暗示 MiniMax-H3 支持可能已在近期合入或即将发布，图片更新是配套的收尾工作；
-  - 保持 README 展示素材的新鲜度，对开源项目的 Hugging Face Spaces 推广和用户转化有帮助。
-- 由于不涉及代码，**风险极低**，对稳定性、性能无可感知影响。
+- **直接影响有限**：仅涉及图片资源，不改变功能、性能或依赖，风险极低。
+- **间接意义明确**：项目文档/展示层正在为 Minimax 相关内容做准备或修正，可能预示后续会有对应的模型集成、Demo 更新或 README 说明跟进，是模型生态扩展的"前哨"信号。
+- 保持展示素材准确，有助于用户正确理解各模型能力，提升项目专业度。
 
 ### 4. 值得关注的技术点
-- 该提交本身技术含量有限，但值得关注的是 **MiniMax-H3 在 VideoX-Fun 生态中的定位**：它是纯展示性集成（仅调用 API/外部权重），还是已深度适配到统一推理框架中——这需要结合前后提交链判断。
-- 图片资源的管理方式（是否走 Git LFS、是否压缩优化）对仓库体积的影响值得留意，频繁大图更新可能导致克隆成本上升。
+- 需关注 Minimax-H3 图片的**用途位置**（README 徽章/示例图、HuggingFace Space 截图，或新模型卡片），这决定它是纯文档更新还是新功能的铺垫。
+- 关注同一时期是否有配套的配置文件、权重引用或推理代码提交，以判断 Minimax 集成是否在推进中。
+- 图片资源更新也提示项目可能存在多语言 README（中/英/日）同步维护的需求，需注意资源引用的一致性。
 
-### 5. 基于项目背景对发展的影响
-README 显示 VideoX-Fun 以多模型视频/图像生成为核心，通过 Hugging Face Spaces 提供在线体验。此次图片更新虽小，但体现了项目**活跃维护文档体验、紧跟新模型热点**的节奏：
-- 有助于维持社区关注度和多语言 README（中/英/日）的内容一致性；
-- 是模型生态扩张过程中的常规性支撑工作，为后续 MiniMax-H3 的完整功能支持或 Demo 上线铺路。
-
-总体而言，这是一次低风险、低技术密度但具备**生态信号意义**的文档资源更新，反映项目处于持续集成新模型的活跃开发期。
+### 5. 基于 README 背景对项目发展的影响
+- 从 README 可见，VideoX-Fun 的核心目标是提供 CogVideoX-Fun、Wan-Fun 等**开箱即用的视频生成 Fun 系列模型**，并通过 HuggingFace Spaces 提供在线体验。项目按模型系列组织，扩展性强。
+- 此次 Minimax-H3 图片更新说明项目维护者在**持续刷新对外展示内容**，既可能是在修正现有文档错误，也可能是为引入新的模型/应用条目做素材准备。
+- 总体而言，这是一个低风险、低复杂度的维护性提交，但作为"信号"，它提示关注者留意 Minimax 相关功能是否会在后续提交中落地——若落地，将扩展 VideoX-Fun 的模型覆盖面，进一步巩固其作为多模型 AIGC 视频应用聚合平台的定位。
 
 ## 详细提交记录
 
@@ -187,42 +190,43 @@ README 显示 VideoX-Fun 以多模型视频/图像生成为核心，通过 Huggi
 
 - **描述**: FlashInfer: Kernel Library for LLM Serving
 - **语言**: Cuda
-- **星标数**: 7056
-- **最后更新**: 2026-12-04T05:36:57Z
+- **星标数**: 7059
+- **最后更新**: 2026-12-04T06:56:42Z
 
 ## 提交统计
 
 - **昨日提交总数**: 37
 - **提交者数量**: 24
-- **主要提交者**: xueweilnvidia, eigen, Artem Perevedentsev
+- **主要提交者**: ShawRong, eigen, xueweilnvidia
 
 ## AI分析总结
 
-# FlashInfer 昨日提交合并总结
+# FlashInfer 昨日提交合并分析
 
-## 1. 主要更新
-昨日 37 个提交围绕**推理内核性能优化、批不变性落地与大规模 MoE 部署**三大主线展开。
-- **Bug 修复（约 15 项）**：autotuner 多 runner 缓存失效、JIT 制品下载锁超时、prefill 异步拷贝竞态、MXFP8 scale 下溢、SM100/SM103 权重对齐缺失、CUDA graph 掩码字段 NaN 泄漏、批不变注意力 NaN 传播、MoE finalize 确定性等。
-- **功能新增**：批不变注意力支持 fp8/NVFP4 KV 缓存与 NVFP4 4over6 配方、KDA 多 token 验证（MTP/投机解码）、QSA FP8、MSA top-k 索引器、SM90 稀疏 MLA decode、SM103 block-sparse decode；MoE 新增 firefly NVFP4（SM107）、DeepSeek fp8 批不变后端、prims_ts 预计算路由元数据；选择性 MQA TopK 扩展至 prefill；ResServe KExt/MExt 实验内核。
-- **性能优化**：Cake prefill 混合 launch 提速 1.16–1.94×、Cake all-to-all 量化最高 82×、MoE 经 PDL 链消除两次冗余 launch、CuTe-DSL GEMM 磁盘缓存与无 GPU 并行预编译；MegaMoE nosync 内核深化，单 rank token 上限 128→224。
-- **工具链与 CI**：CUTLASS DSL 4.9 适配、CUDA 13.5 支持、GPU 架构守卫，版本升至 0.7.7；修正 bot 消息清洗测试断言。
+## 一、主要更新类型
 
-## 2. 关键变更与项目方向
-核心主线是**批不变性全链路落地**：从注意力、量化配方到 MoE、KDA/投机解码，均以位级一致测试保证 eager/graph、跨 rank、跨请求形状的确定性，直接服务 RL rollout 的 log-prob 重算与 SGLang/vLLM 需求。其次是**稀疏注意力与新硬件补齐**：将 FlashMLA 等外部 vendored 内核收编为受版本管理的官方 API，为 Rubin（SM107）、Blackwell、Hopper 提供 QSA/MSA/DSA 专用后端，确立 `backend=auto/specialized/cake/cutedsl` 统一路由与统一 `MoELayer` 抽象。第三是**大规模 EP 从单机推向多机**：MegaMoE 支持最多 32 rank 跨主机通信，主机内走 P2P、跨主机走 NCCL GIN 并自动选择通信域，EP16 相对 cake 提速 1.3–2.3×，EP8 提速 1.2–1.75×，显著扩大 nosync 适用窗口。
+昨日更新以 **Bug 修复与正确性** 为主线，同时推进 **性能优化**（MoE 内核、尾声调优、编译缓存）与 **功能扩展**（跨主机大 EP、新架构后端、低比特配方），并辅以 CI/版本维护（升至 0.7.7）。
 
-## 3. 值得关注的技术点
-- autotuner 将默认 tactic 纳入缓存键，以"缓存键含比较上下文"解决多 rank 分歧；prefill 采用 ping-pong 双缓冲加 `event.query()` 零停顿快路径。
-- **"类即配方"方法论**：量化路径与注意力字段固化为可枚举、可位级穷举验证的类。
-- **PDL 链优化**：memset 融入 GEMM 空闲 warp，消除小 batch 下 15µs 级固定开销。
-- **双 die 局部性域权重**：单副本内存、就近执行 grouped GEMM，是多芯片 GPU 典型范式。
-- **K1–K4 多级 TopK 选择**：采样→GEMM 过滤→候选选择→精确重打分，兼顾长短序列。
-- **无 CUDA 子进程共享缓存并行编译**：破解 vLLM 95% 调优时间耗在 CuTe-DSL 编译的痛点。
-- **按阶段对齐调试法**：用 per-CTA 时间戳定位移植内核与参考实现差异，是可复用的内核移植方法论。
-- **双阈值触发**：`max_tokens_per_rank` 与 `max_tokens_per_expert` 共同决定 nosync 启用，防御负载不均衡。
-- **兼容性优先的 tactic 扩展**：CuTe-DSL NVFP4 MoE FC2 尾声策略以可选第 4 元组元素保持接口向后兼容，大 batch 最高提速 1.29×；注意 L2 hint 依赖 fused finalize 与 bf16 输出，Rubin/swap_ab 路径被排除。
+## 二、关键变更
 
-## 4. 对项目发展的整体影响
-FlashInfer 正从"通用内核库"演进为**可验证、可部署的推理基础设施**：正确性修复提升生产可信度，批不变性与稀疏注意力覆盖 RL 和低位推理新场景，跨主机 EP 与新硬件首发支持对齐 DeepSeek、GLM 等前沿稀疏模型的部署形态，编译缓存与 CI 守卫改善下游集成体验。这些变更整体强化了 FlashInfer 在 MoE、量化与确定性推理场景中的竞争力，为下一代超大参数模型的高效部署铺平道路。
+- **批不变性主线**：为 batch-invariant 注意力补全 fp8/NVFP4 KV cache、NVFP4 4over6 六类配方、KDA 多 token 投机解码验证；修复 MoE finalize 小批量求和顺序、key ranges 下 NaN 泄漏至输出等问题，使量化、注意力、MoE 在不同批划分下逐比特一致。
+- **竞态与可靠性**：修复 Autotuner 缓存一致性（默认 tactic 变化、多 rank winner 残留）、JIT 产物下载锁超时由 30s 提至 900s、prefill 异步 H2D 用双缓冲加惰性 `event.query()` 消除元数据覆盖损坏、SM100/103 权重对齐由 16 字节提至 32 字节、CUDA Graph 掩码字段设备端填充。
+- **MoE 性能优化**：SM120 MegaMoE 内核从单机 EP≤8 扩展到跨主机 32 ranks——主机内走 P2P、跨机走 NCCL GIN，每 rank token 上限从 128 提至 224，EP8 较 main 提速 1.2–1.75×，EP16 比 cake 快 1.3–2.3×；CuTe-DSL NVFP4 MoE 的 FC2 尾声新增 swizzled raster、专职 store warp、L2 hint 三类可选策略，自动调优器扩充 8 个候选，40k–80k 大 batch 提速 1.16–1.29×；MoE 五内核降为三内核并打通 PDL，选择性 MQA TopK 分级策略。
+- **架构覆盖**：新增 SM107 FP8 QSA Triton 后端、SM90 稀疏 MLA decode、SM103 MSA 块稀疏后端；firefly NVFP4 MoE 落地 Rubin，引入按 die 划分的 locality-domain 权重；CUTLASS DSL 4.9 双 API 兼容。
+- **编译与工程化**：GEMM 磁盘缓存与无 CUDA 上下文的并行预编译（解决 vLLM 调优约 95% 耗时在编译的问题）、Cake hybrid prefill 在 GB300/B200 部分负载提速至 1.9×；`backend="auto"/"specialized"` 统一路由、MoE knobs 语义统一（`knobs=None` 为破坏性变更）、CUDA 13.5 测试矩阵与架构守卫；修复 Bot 消毒器测试，将 AI 范围测试模式扩大到 `test_ai*.py`，使此前仅导入未执行的选择器测试真正运行。
+
+## 三、项目影响
+
+这批工作表明 FlashInfer 正从"追求极致性能"转向**性能与生产可靠性并重**：调优缓存、并发下载、异步拷贝、对齐校验等真实部署才会暴露的问题集中修复，显著降低多进程、多 rank、多 GPU 部署的踩坑率。批不变性覆盖量化、递归核、注意力、投机解码与 MoE 全链路，形成可验证的确定性推理规范；编译缓存与 CI 完善大幅改善冷启动体验。大 EP 支持使 MoE 内核覆盖 DeepSeek-V4.1-Flash、GLM-5.3-Flash 等多机大模型部署场景，从实验室级扩展到生产级分布式推理；FC2 尾声优化与 autotuner 候选扩充降低手动调参成本。Cake 后端对 cuDNN 的持平或超越、Rubin/Blackwell 支持与低比特路径补全，巩固了其作为可替代 cuDNN、支撑 RL rollout 与主流 serving 栈（vLLM、SGLang）的生产级推理后端地位。所有性能优化均附带严谨对照基准（RTX 6000D、B300 实测、逐 CTA 时间戳对比），体现可复现基准驱动内核演进的工程风格。
+
+## 四、值得关注的技术点
+
+- **"类即配方"设计**：将内核每条浮点运算、求和顺序、平局规则固化为类常量，使 Python 参考实现可比特级复现内核行为。
+- **对齐约束应按访问路径设定**：TMA 数据类型要求 32 字节对齐，且大缓冲区的偏移视图会绕过朴素检查。
+- **fast-math 与量化的冲突**：MXFP8 块缩放中刷零导致量化错误，改用位操作取字节解决。
+- **CUDA Graph 计划器系统性风险**：主机端推导设备字段而不回读，易产生默认零值或 NaN 泄漏。
+- **nosync 触发条件**：`max_tokens_per_expert`（默认 128）与 `max_tokens_per_rank`（默认 224）构成双门槛调度；L2 hint 需与 fused finalize + bf16 输出绑定，内存层级优化依赖数据流形态；尾声 tactic 以可选第 4 元素编码，保持调优接口向后兼容。
+- **Agent 生成内核成为常态交付方式**，经严格 allowlist 纳入默认候选并参与自动调优，配合分层 experimental 目录保障主干稳定。
 
 ## 详细提交记录
 
@@ -9634,8 +9638,8 @@ Co-authored-by: Alex Yang <aleozlx@gmail.com>
 
 - **描述**: A unified inference and post-training framework for accelerated video generation.
 - **语言**: Python
-- **星标数**: 4871
-- **最后更新**: 2026-12-04T04:10:28Z
+- **星标数**: 4872
+- **最后更新**: 2026-12-04T09:44:36Z
 
 ## 提交统计
 
@@ -9658,41 +9662,44 @@ Co-authored-by: Alex Yang <aleozlx@gmail.com>
 
 - **描述**: 🤗 Diffusers: State-of-the-art diffusion models for image, video, and audio generation in PyTorch.
 - **语言**: Python
-- **星标数**: 35015
-- **最后更新**: 2026-12-04T05:57:52Z
+- **星标数**: 35018
+- **最后更新**: 2026-12-04T09:19:54Z
 
 ## 提交统计
 
 - **昨日提交总数**: 3
 - **提交者数量**: 3
-- **主要提交者**: Sylvan Liu, regisss, Sayak Paul
+- **主要提交者**: regisss, Sylvan Liu, Sayak Paul
 
 ## AI分析总结
 
-## huggingface/diffusers 昨日提交分析
+## 提交分析总结（huggingface/diffusers，2025-10-16）
 
 ### 1. 主要更新类型
-- **Bug修复**：2条（缓存机制修复、文本编码器 offload 钩子修复）
-- **基础设施/CI**：1条（Intel XPU 夜间测试流水线）
-- 无功能新增或大规模重构，整体属于**质量维护与生态扩展**批次。
+
+本次 3 个提交涵盖 **Bug 修复、CI 基础设施新增、显存优化修复**，均无大型功能新增，属于维护性与工程质量迭代。
 
 ### 2. 关键变更点及与项目方向的关系
-- **TaylorSeer 缓存无上下文场景修复 (#15328)**：确保采样加速缓存在未提供上下文时正常工作。这延续了项目对推理加速特性的持续打磨——diffusers 长期致力于让扩散模型采样更快、更稳，缓存类优化是其性能路线图的重要组成。
-- **MiniMax-H3/Qwen3-VL 文本编码器调用方式修正 (#15395)**：将 `text_encoder.model(...)` 改为顶层 `text_encoder(...)`，使 accelerate 的 offload 钩子（尤其是 diffusers 的分组卸载）正常触发，修复了嵌入张量滞留 CPU 的显存问题。这体现了项目对**大模型 + 内存高效加载**这一核心方向的持续关注——diffusers 支持的模型越来越大，CPU offload 是消费级硬件运行的关键。
-- **Intel XPU 夜间 CI (#15434)**：新增 XPU 后端的 nightly 测试工作流，与常规 nightly 任务对齐。这表明项目在**硬件生态多元化**上迈出一步，从 NVIDIA/CPU 扩展到 Intel GPU 加速支持。
+
+- **[cache] TaylorSeer 缓存无上下文场景支持 (#15328)**：修复 TaylorSeer 缓存在未提供 context 时无法工作的问题。TaylorSeer 是 diffusers 中的推理加速缓存机制，此前依赖上下文参数才能生效，属于对已有加速路径的健壮性补齐。
+- **Intel XPU nightly CI (#15434)**：新增 XPU（Intel GPU）夜间测试工作流，使用 `diffusers-cli env` 并复用常规夜间测试任务结构。这延续了 diffusers 多硬件后端（CUDA/ROCm/XPU/MPS）战略布局。
+- **MiniMax-H3 文本编码器 offload 修复 (#15395)**：`get_qwen3vl_prompt_embeds` 此前直接调用 `text_encoder.model(...)` 手动触发 accelerate 的 `_hf_hook`，导致仅在顶层 forward 中执行的钩子（如 diffusers group offloading 的未匹配模块）被跳过，嵌入结果滞留 CPU。现改为调用 `text_encoder(...)` 顶层 forward 并传 `logits_to_keep=1`，确保 offload 钩子正常触发，同时通过只保留一个 token 的 logits 使语言模型头开销极小（`hidden_states[50]` 位级一致）。
 
 ### 3. 对项目的影响与潜在意义
-- 内存相关修复直接惠及使用 MiniMax-H3(-Image) 等多模态大模型的用户，避免隐性显存浪费，降低 OOM 风险。
-- 缓存修复提升了推理加速功能的健壮性，减少边缘场景下的失败率。
-- XPU CI 为 Intel GPU 支持提供持续回归保障，是新硬件后端走向正式支持的前置信号，有助于扩大用户与贡献者基数。
+
+- 三个提交分别从**推理加速可靠性、多硬件覆盖、大模型显存管理**三个维度提升工程质量。
+- MiniMax-H3 修复对使用 group offloading + Qwen3-VL 系列编码器的用户尤为关键，避免嵌入意外驻留 CPU 带来的性能损失与潜在 OOM。
+- XPU nightly CI 扩展了 Intel 硬件的自动化验证能力，降低后续 PR 回归风险。
 
 ### 4. 值得关注的技术点
-- **钩子机制的层级问题**：手工调用 `model(...)` 会绕过 `_hf_hook`，仅顶层 forward 才触发——这是使用 accelerate 时易踩的陷阱，修复具有示范意义。
-- **精度等价性验证**：提交说明 `hidden_states[50]` 逐位一致且 LM head 仅处理 1 个 token（`logits_to_keep=1`），体现了对行为不变性的严谨论证。
-- **CI 即产品**：夜间流水线与 `diffusers-cli env` 的整合，说明工具链与测试基建同步演进。
 
-### 5. 结合项目背景对整体发展的影响
-README 显示 diffusers 是 Apache 2.0 许可的 HuggingFace 官方扩散模型库，目标是让先进生成模型易用且高效。本批提交虽规模不大，但精准覆盖了三大支柱：**性能（缓存）、效率（内存卸载）、可移植性（XPU 硬件）**。它们共同强化了项目"在多样化硬件上稳定高效运行各类扩散模型"的长期定位，为后续更多多模态模型与非 NVIDIA 平台的正式支持奠定了质量与基建基础。
+- **钩子层级问题**：accelerate 的 `_hf_hook` 存在"仅顶层 forward 生效"的设计约束，绕过 `__call__` 直接调用 `.model()` 会静默破坏 offload 语义——这是集成 accelerate 的库常见陷阱。
+- **`logits_to_keep=1` 技巧**：在保证 hidden_states 不变的前提下只计算一个 token 的 logits，是减少语言模型头计算开销的高效手段。
+- **缓存健壮性**：TaylorSeer 作为可选加速路径，其"无 context 也能工作"的容错设计提升了开箱即用体验。
+
+### 5. 对项目发展的贡献
+
+基于 README 中的项目定位（HuggingFace 官方扩散模型库，Apache 2.0），这批提交体现了 diffusers 进入**成熟期后的维护策略**：优先保障已有加速与 offload 特性在边缘场景下正确工作，而非堆叠新功能。XPU CI 的加入呼应了社区对跨平台推理的需求，而 MiniMax-H3 修复则表明社区已能快速响应新模型（如 Qwen3-VL 系列编码器）集成后的细节缺陷，整体有助于项目在生产环境中的稳定性与多硬件可用性持续提升。
 
 ## 详细提交记录
 
@@ -9769,8 +9776,8 @@ Signed-off-by: Sylvan Liu <Sylvan.Liu@amd.com>
 
 - **描述**: Enjoy the magic of Diffusion models!
 - **语言**: Python
-- **星标数**: 13462
-- **最后更新**: 2026-12-04T00:47:04Z
+- **星标数**: 13465
+- **最后更新**: 2026-12-04T09:12:19Z
 
 ## 提交统计
 
@@ -9793,55 +9800,46 @@ Signed-off-by: Sylvan Liu <Sylvan.Liu@amd.com>
 
 - **描述**: SGLang is a high-performance serving framework for large language models and multimodal models.
 - **语言**: Python
-- **星标数**: 39371
-- **最后更新**: 2026-12-04T05:53:01Z
+- **星标数**: 39384
+- **最后更新**: 2026-12-04T09:52:52Z
 
 ## 提交统计
 
 - **昨日提交总数**: 142
 - **提交者数量**: 80
-- **主要提交者**: Richard Wang, Junlin Wu, jacky.cheng
+- **主要提交者**: qiuhongchen, amote-i, Wei-Cheng (Wayne) Chiu
 
 ## AI分析总结
 
-# SGLang 昨日提交分析总结（共 142 条）
+# sgl-project/sglang 昨日提交综合分析
 
-## 一、主要更新类型分布
+## 1. 主要更新类型
+昨日共 142 个提交，其中**性能优化约 50 条**（占比最高，覆盖扩散模型、注意力内核、MoE、KV 缓存等核心路径），**Bug 修复约 45 条**（采样、调度器、PD 分离、各硬件平台兼容性），**功能新增约 15 条**（新模型、新量化格式、新后端集成），**重构约 15 条**（调度器采样路径、MoE/内核解析、TBO 传输层、DP attention），其余为 CI、文档与测试改进。
 
-- **性能优化**约 24 条，绝大部分集中在扩散模型推理路径，其次为缓存合并、prefill 流水线与硬件加速。
-- **重构**约 20 条，核心围绕调度器采样、DeepSeek-V4 数据并行/张量并行传输层复用、MoE/注意力内核解析与内存缓存路径。
-- **Bug 修复**约 26 条，覆盖采样数值、多模态、AMD/ROCm、NPU、投机解码、分布式调度等。
-- **功能新增**约 12 条，包括 GGUF 草稿模型、PD 协商协议、AutoRound 量化、HiCache 文件后端、NPU W4A4 MoE 等。
-- 其余为文档、CI 与清理类提交。
+## 2. 关键变更与项目方向
+- **扩散模型性能冲刺**：SANA-WM、HiDream-O1、Qwen-Image、Wan、Flux2、Cosmos3、Intel CPU 扩散 QKV kernel 等获得密集优化，包括 CUDA Graph 回放、breakable prefill、SDPA 分组注意力与算子融合，表明 SGLang 正将图像生成推理作为核心增长点。
+- **调度与采样路径重构**：移除延迟采样、非投机步骤在采样屏障后重叠执行，是对推理主链路延迟的持续压榨，契合"Fast inference"定位。
+- **每模型值一次性解析系列重构**：将 MoE 后端、线性注意力内核、共享专家布局改为模型作用域单次解析，为投机解码与主模型共存铺路。
+- **TBO 传输层解耦**：DeepSeek-V4 通过 TBO 元数据保留、DP shard 布局共享、DP return 选择器导出，将传输逻辑从模型解耦到 `dp_attention` 和 `layer_boundary` 通用模块，降低后续模型接入成本。
+- **多硬件生态全面扩展**：AMD（HIP 规避、gfx942/950/1250）、NPU（昇腾 nightly 快速通道、在线 W4A4 MoE 量化）、Intel（AutoRound）、NVIDIA（Hopper H200 专用路径、SM90/SM120），项目正构建全硬件覆盖的推理生态。
+- **生产级部署能力成熟化**：hicache 分片写回合并、KVShard 文件后端、PD 协商传输、DRAM 驻留发布给 Dynamo、rust-server 外部路由，强化分层缓存与外部编排器集成。
 
-## 二、关键变更与项目方向
+## 3. 对项目的影响
+调度与采样重构涉及核心路径，需关注回归风险，但配套测试修复表明团队在同步加固。扩散模型与新模型（DeepSeek-V4.1、Gemma-4、kimi-k3、minimax_m3、Qwen3.8 等）的密集适配使 SGLang 从 LLM 推理扩展为统一多模态推理引擎。PD 分离、KV 缓存后端与 CI 质量保障的完善，使项目更适合大规模部署。文档与 1.0 兼容性修复说明项目正为 1.0 稳定版收尾，API 稳定性提升。
 
-**扩散模型全面提速**：围绕 HiDream-O1、SANA-WM、Wan、Qwen-Image、Flux2、LongCat 等模型，通过 CUDA Graph 重放、分组注意力/SDPA 融合、缓存复用与内核融合降低生成延迟，契合"多模态快速推理"核心目标。
+## 4. 值得关注的技术点
+- **采样屏障后重叠执行**：非投机步骤与采样重叠，隐藏执行气泡。
+- **-inf 掩码 logits 通过异步 Inf 探测**：修复数值边界条件，避免合法 logits 被误判。
+- **预量化 MXFP8 专家权更新**与 **MXFP4 预处理降峰值内存**：低精度大规模部署的关键路径。
+- **breakable CUDA Graph**：动态形状扩散推理中回放与中断的折中。
+- **DCP relayout 分包窗口传输**：PD 分离场景下 KV 传输的细粒度流水化。
+- **HiSparse 稀疏注意力内存优化**：减少 DSA index-K 冗余内存以提升 decode 容量，对长上下文推理意义重大。
+- **Hopper H200 专用路径**：W4A16 MoE + 融合注意力 + prefill SP 组合，针对特定硬件的深度定制。
+- **符号形状与动态 shape 安全化**：biased top-k、FA4 自动切分，反映编译路径工程成熟度。
+- **AI 辅助开发显性化**：多条提交含 Claude/Gemini 共同署名，AI 缺陷修复已深度嵌入项目工作流。
 
-**调度与采样重构**：移除 delayed sampling、非投机重叠步置于采样屏障之后，简化并发采样逻辑；overlap 开关、prompt 裁剪等调度器修复降低线上长尾故障。
-
-**DP/TBO 传输层收敛**：将 DP 分片布局、异步 gather、返回选择器抽为共享组件，V4 与 layer_boundary 各路径复用同一套逻辑，消除重复代码并配套回归测试。
-
-**多硬件生态扩展**：AMD（gfx942/950/1250、CK bpreshuffle GEMM、carv2 all-reduce）、NVIDIA（Hopper/SM120）、Intel AutoRound、华为 NPU（全局缓存、W4A4 MoE 量化）、CPU（融合内核、扩散模型 Ulysses SP）全面适配。
-
-**分布式与缓存体系**：PD 新增传输后端协商与 wire version 协议、preabort 通知 decode、hicache 写回页合并、KVShard 文件后端、KV 下放公共管理器，系统构建生产级分层缓存与弹性分离架构。
-
-**新模型与量化生态**：Gemma-4、DeepSeek-V4.1、Kimi-K3、Minimax-M3、Hy4-Flash 等持续跟进；Nemotron Bolt GGUF 草稿、MXFP4 Marlin、NVFP4 在线量化强化低比特与投机解码能力。
-
-## 三、对项目的影响
-
-大量调度、采样、disaggregation 修复直接提升稳定性；四平台与十余个前沿模型的覆盖加速多元硬件生产就绪；CUDA Graph、GEMM 打包、缓存共享等微优化累积推高性能天花板。DP/TBO 重构降低维护成本，文档修正与 CI 改善（Python 3.12 venv、BUILD_JOBS）提升 1.0 版本可用性与贡献门槛。整体上，SGLang 正从推理引擎向多硬件、多模型、生产级调度的全栈 LLM 推理服务底座演进。
-
-## 四、值得关注的技术点
-
-- CUDA Graph 在可中断去噪与预热长度重放中的应用。
-- TBO 子层 `tbo_padded_len` 边界与元数据前缀所有权设计；`dp_gather_async` 的 attention-TP 特殊路径。
-- `MoeRowTransport`/`MoeFinalize` 对 MoE 求和的显式完成与对称内存注册。
-- 符号形状安全（MoE biased top-k、FA3 max_seqlen_k）与协议版本化（PD 协商、weight_cache 校验）。
-- CPU fused add-norm 尊重残差 stride、torch.compile graph break 消除。
-- 多处提交由 Claude、Gemini、Cursor 等 AI 协作完成，反映 AI 辅助开发在该仓库已常态化且质量较高。
-
-这些工作共同夯实了调度、内存与配置管理底层架构，拓展了异构硬件与多模态场景，为更复杂的并行策略和量化方案奠定了可持续迭代的基础。
+## 5. 整体发展意义
+结合 README 中"Fast inference for LLMs and multimodal models"的定位，SGLang 正沿三条主线推进：以调度、内核、缓存级优化持续兑现"快速推理"承诺；以扩散模型和 VLM 支持深化多模态覆盖；以 HiCache、Dynamo、rust-server 构建生产级分层部署生态。同时通过 TBO 等重构建立清晰模块边界，为多模型、多硬件的长期可维护性奠定基础。项目整体正从功能扩张期转向性能打磨与架构成熟期，向多平台、多模型、可运维的生产级推理基础设施稳步演进，跨硬件支持使其在多样化推理环境中更具竞争力。
 
 ## 详细提交记录
 
@@ -10911,41 +10909,97 @@ Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 ## 提交统计
 
-- **昨日提交总数**: 3
+- **昨日提交总数**: 7
 - **提交者数量**: 1
 - **主要提交者**: DefTruth
 
 ## AI分析总结
 
-## 昨日提交分析总结
+## 提交总结分析
 
 ### 1. 主要更新类型
-- **功能新增**：分布式注意力的重大增强（异步 Ulysses 头分块流水线、FlashInfer FA2 后端）
-- **重构**：分布式模块重组与配置键重命名
-- **文档/知识库更新**：Z-Cache 技术评估、分布式 RFC 文档、技能库修正
-- **流程规范**：发布流程约束（必须从 main 分支开始）
+- **性能优化**（核心）：多项提交围绕 head-chunk Ulysses 通信与 torch.compile/量化协同的性能调优。
+- **功能新增**：head chunk 与 UAA、量化通信的组合能力，以及 FlashInfer FA2 后端。
+- **Bug 修复**：rendezvous 端口竞争、head-chunk 与 hybrid TP 兼容性。
+- **重构**：统一 head-chunk 模块命名与通信状态管理。
+- **文档更新**：分布式 RFC、Z-Cache 技能记录、overlap 图说明。
 
-### 2. 关键变更点与项目方向的关系
-- **核心变更**：将 Ulysses A2A 通信按头组（head group）流水化，并与原生 SDPA、FlashAttention、FFPA 组合，实现"头分块"（Head Chunk）范式。这直接服务于 cache-dit 作为 DiT 推理引擎的**并行（Parallelism）**核心目标。
-- **通信与计算正交性**：头分块仅切分头轴，QKVO 保留完整序列，各组独立、无需跨组 softmax/LSE 合并（区别于 Ring Attention）——这是重要的算法设计洞察。
-- **Z-Cache 评估**：结论为"不值得集成"，揭露其 6.22x 是 FLOPs 指标、实际墙钟仅 2.93x，且在同等墙钟下被朴素 TaylorSeer N=6 压制。同时纠正了已记录的错误事实（N=4 数字不存在、默认融合是线性而非 Hermite），体现了技术选型的严谨性。
-- **RFC-001**：记录 UAA × 量化通信 × 头分块在逻辑上正交、可复用，为未来扩展铺路。
+### 2. 关键变更点及与项目方向的关系
+- **#1460 是里程碑**：从单一 FFPA A2A 内核泛化为通用的 head-chunk Ulysses 流水线，覆盖 native SDPA/Flash/FFPA/FlashInfer 多后端，并确立"head chunk 只切 head 轴、组间数学独立、无需 softmax 合并"的关键设计文档——这直接服务 README 宣称的"并行（Parallelism）"能力。
+- **#5d35a6b 使 head chunk 与量化通信正交组合**：改用连续全局 head 块分配，消除量化器前置 relayout，复用 fN 量化 QKV/O 原语；这是"并行 × 量化"两大卖点的首次真正协同。
+- **#96cea8c 修复 chunked 路径在 torch.compile 下反而落后的问题**：根因是 tracing 期间 collective 被强制同步、整个区域被 `compiler.disable` 破坏 CUDA graph、以及自动分组选出不足填满 attention kernel 的头数。修复后 auto-grouping 只在实测有收益的配置下走 chunk，其余回落到与标准 Ulysses 完全一致。
+- **#55dd779 修正自动分组对 FP8 通信的判断**：量化后 payload 变小，chunk 仍有收益，需按 quantized 分支决定。
 
-### 3. 对项目的影响和潜在意义
-- 显著提升**多卡推理的通信效率与灵活性**：头分块使注意力后端可插拔（SDPA/Flash/FFPA/FlashInfer），并支持自动调度与多 rank 位级一致测试，增强生产可用性。
-- Z-Cache 的否定结论避免了低效集成，**保护了工程带宽**，同时知识库纠错保证后续决策准确。
-- 发布流程规范降低了发版风险。
+### 3. 对项目的影响与潜在意义
+- 将 head-chunk 从实验性 FFPA 专属特性提升为**生产可用的组合式并行原语**，为大 DiT（如 FLUX）在多卡推理提供 1.09x–1.13x 的端到端加速，同时保证与标准路径**逐位一致**（bitwise equal），这是推理引擎可信度的关键。
+- 修复 compile 下"分块反而变慢"的问题，避免用户默认配置下踩坑，对 PyTorch-native 的定位至关重要。
+- 修复端口竞争的 rendezvous 重试（实测中让 sweep 任务从崩溃转为成功），提升了多进程启动鲁棒性。
 
 ### 4. 值得关注的技术点
-- **通信状态与布局独立管理**：专门的 communicator 抽象，移除对 FFPA A2A 内核的硬依赖，降低耦合。
-- **FlashInfer FA2 后端**：懒加载 B1 dense 适配器，提供独立 SDPA 参考测试，便于验证正确性。
-- **位级（bitwise）多 rank 覆盖测试**：分布式改动的高可靠性保障。
-- **命名演进**：`UA2A → UHC`（Ulysses Head Chunk），配置键更语义化。
+- **tracing 模式下 `_c10d_functional` 原语 + 显式延迟 `wait_tensor`**：保留异步句柄而非隐式同步，是 torch.compile 下分布式集合通信的通用经验。
+- 用 module-level flag 让 Dynamo 剪掉一次性跨 rank 调度检查、memo 改用 group name 作 key，减少 graph break（28 次 → 0）。
+- SM-wave 启发式与"按平均本地长度统一 auto G"保证多 rank 决策一致。
+- 分块尺寸支持 flat element-count 路径以处理不均匀 S_LOCAL，避免每 chunk 的 host 同步 all-gather。
 
-### 5. 对项目发展的整体影响
-结合 README，cache-dit 是面向 DiT 的 PyTorch 原生推理引擎，主打缓存、并行、量化与 CPU offload。本批提交在**并行维度**上迈出关键一步：将异步 Ulysses 从单一 FFPA 路径泛化为可组合的头分块框架，并引入 FlashInfer 后端扩展硬件/库兼容性，为后续"UAA × 量化通信"的组合优化（RFC-001）奠定基础。同时，Z-Cache 与技能库的修正反映了项目以**实测墙钟性能为准**的务实工程文化。总体上，这些提交强化了 cache-dit 在多卡高效推理上的技术壁垒，推动其向更通用、更可扩展的分布式 DiT 推理平台演进。
+### 5. 对项目整体发展的推动
+README 定位是"带缓存、并行、量化和 CPU offload 的 DiT 推理引擎"。这批提交把**并行（Ulysses head chunk）与量化（FP4/6/8）两条主线真正打通**，并在 torch.compile 这一 PyTorch-native 核心场景下把性能从劣化（0.84x）拉回正收益（1.09x–1.13x），同时以逐位等价验证守住正确性底线。加上 RFC-001 对未来组合方向的规划，项目正在从"功能堆叠"走向"可正交组合、可自动调度的分布式原语体系"，这为其作为生产级 DiT 推理引擎的成熟度奠定了基础。
 
 ## 详细提交记录
+
+### [96cea8c](https://github.com/vipshop/cache-dit/commit/96cea8c500ed7b313441d5af4a505d55a5e92275)
+
+- **作者**: DefTruth
+- **时间**: 2026-12-03T15:38:59Z
+- **提交信息**: perf(head-chunk): keep the chunked path compiling and stop it losing to standard
+
+Chunked Ulysses loses to standard Ulysses for native/flash backends + torch.compile
+(CP4 0.84x on FLUX 1024^2). Three separate causes, each measured:
+
+1. `fc.all_to_all_single` waits immediately while tracing
+   (`_functional_collectives._maybe_wrap_tensor` returns `wait_tensor(...)` as soon
+   as `is_torchdynamo_compiling()` holds), so every posted collective becomes
+   synchronous and the per-chunk pipeline collapses.
+2. The whole region was `compiler.disable`d, and inside it the CUDA-graph guard
+   (`is_current_stream_capturing`) plus the schedule check (device queries, and a
+   mutable set keyed by the opaque ProcessGroup) broke the graph on every block:
+   28 breaks versus 0 for standard Ulysses, with repeated recompiles.
+3. Auto-grouping picked head counts that underfill the attention kernel: at CP4 a
+   chunk with 2 heads costs SDPA 1.72x a single 6-head call (1.02x with 3 heads),
+   so G3 there loses before communication is even considered.
+
+Fixes:
+
+- `_a2a_async`/`_wait_a2a` keep the handle in both modes: eager uses the functional
+  wrapper, tracing uses the raw `_c10d_functional` op plus an explicit deferred
+  `wait_tensor`. Same for the fused quantized QKV/O primitives.
+- Drop the eager-only region. The capture guard now only runs when not compiling,
+  and the one-shot cross-rank schedule check lives behind a module-level flag so
+  Dynamo prunes it after the first forward; the memo is keyed by group name.
+- `G1` delegates to `UlyssesAttention`: one group is exactly the standard exchange,
+  so the pack/unpack round is pure overhead.
+- Auto-grouping now only chunks the one combination that pays back in measurements
+  (PRO 5000 + B1 + CP4 + >4096 global tokens + FFPA); everything else resolves to
+  G1 and therefore matches standard Ulysses exactly.
+
+FLUX 1024^2, 28 steps, bf16, transformer compile, warmup 2 + 3 repeats: CP4
+ffpa 5.44s -> 4.99s (1.09x), native 5.16s -> 5.17s, flash 5.17s -> 5.13s, CP4
+native + FP8 communication 4.79s -> 4.77s. Before the fix the native/flash rows
+were 0.84x/0.87x.
+
+### [55dd779](https://github.com/vipshop/cache-dit/commit/55dd779d9ee84e82426f5a9102417268a69dbbeb)
+
+- **作者**: DefTruth
+- **时间**: 2026-12-03T12:58:20Z
+- **提交信息**: perf(head-chunk): keep auto grouping under quantized communication
+
+Sweeping native/flash through the same matrix as FFPA showed that the PRO 5000
+CP4 G1 rule only holds for bf16: with FP8 communication the packed payload is
+small enough that chunking keeps paying back, and auto made native/flash fall
+back to the 0.84x/0.87x bf16 result instead of the 1.07x/1.08x the chunked
+quantized path reaches. Thread `quantized` into `_resolve_head_chunk_groups` so
+the conservative branch is skipped for quantized payloads and the SM-wave
+heuristic decides. CP4 auto at 4608 tokens now lands on G3 (4.83s native /
+4.81s flash) exactly like a manual G3.
 
 ### [6ea9292](https://github.com/vipshop/cache-dit/commit/6ea929285c7ad5fed53ac4345b794e4daf1b77a3)
 
@@ -10961,6 +11015,56 @@ Also fix two stale facts in the existing entry: the N=4 numbers do not
 exist in the paper, and the default fusion is linear, not Hermite.
 
 Refs #1467
+
+### [19e1ec3](https://github.com/vipshop/cache-dit/commit/19e1ec3bc45f6fa2f55bb050df7bd058fab7e894)
+
+- **作者**: DefTruth
+- **时间**: 2026-12-03T11:46:02Z
+- **提交信息**: fix(cli): retry a lost rendezvous port and allow head chunks with hybrid TP
+
+Two follow-ups on the head-chunk composition work:
+
+- `_free_port()` released its probe socket before the workers bound it, so a
+  burst of back-to-back launches could hand the same port to two runs and
+  `TCPStore` failed with EADDRINUSE. Skip recently handed out ports, treat the
+  rendezvous failure as retryable, and relaunch with a fresh port up to three
+  times. Observed in the sweep that produced this PR's numbers, where the retry
+  made the run succeed instead of aborting.
+- `ulysses_head_chunk` rejected `tp_size > 1` outright, but head chunks only
+  need a Ulysses group: under hybrid CP+TP the CP hooks run first and TP then
+  shards the heads, so the chunk split simply operates on `H_GLOBAL / tp_size`.
+  Pure TP still fails the existing `ulysses_size > 1` gate, which is the real
+  requirement. Verified on FLUX with `ulysses=2,tp=2`: head chunks (bf16 and
+  FP8 communication) reproduce the hybrid baseline byte for byte.
+
+### [5d35a6b](https://github.com/vipshop/cache-dit/commit/5d35a6b54393e5b3991549e7a0bce2750f3d4bcd)
+
+- **作者**: DefTruth
+- **时间**: 2026-12-03T11:04:56Z
+- **提交信息**: feat(distributed): compose head chunks with UAA and quantized communication
+
+Head chunking split the local head axis into G interleaved blocks, so a chunk
+had to be reordered before the fused FP4/FP6/FP8 quantizer could read it.
+Assign contiguous global head blocks instead: chunk g covers
+[g*W*HC, (g+1)*W*HC) and rank r owns sub-block r, so a chunk is one head-axis
+slice and the quantizer reads it through its strides without any relayout.
+
+- allow ulysses_head_chunk together with ulysses_anything and
+  quant_communicate_kwargs; ring, ulysses_async, TP and CP degrees other than
+  2/4 stay rejected
+- add a flat, element-count split-size path for uneven per-rank S_LOCAL and
+  reuse the fused fN QKV/O primitives for the quantized payload
+- gather split sizes once per forward, resolve auto G from the average local
+  length so every rank agrees, and forward the sizes so the primitives skip
+  per-chunk host-synchronizing all-gathers
+- require bf16 Q/K/V on the quantized path and reject fp16 loudly
+- add bits/quant_type/quantize_k to the cross-rank schedule check
+
+Verified against standard UAA with the same quantization: bitwise equal for
+world 2/4 x G{auto,1,2,4} x bits{none,8,6,4} x quantize_k x even/uneven, and
+with the real FFPA backend. FLUX E2E is byte-identical (bf16, FP8, FP4+UAA and
+CP4 ragged), and 1024^2/28-step compile reaches 1.101x on CP2 and 1.131x on
+CP4.
 
 ### [f234da0](https://github.com/vipshop/cache-dit/commit/f234da093fc24c0521fd7f3dfe1f7aa2d18a9ab0)
 
@@ -11021,49 +11125,53 @@ Add references/RFC.md to track future distributed directions; RFC-001 records UA
 
 - **描述**: A high-throughput and memory-efficient inference and serving engine for LLMs
 - **语言**: Python
-- **星标数**: 98160
-- **最后更新**: 2026-12-04T05:56:13Z
+- **星标数**: 98187
+- **最后更新**: 2026-12-04T10:51:24Z
 
 ## 提交统计
 
 - **昨日提交总数**: 93
 - **提交者数量**: 72
-- **主要提交者**: jiaji-huang, zibuyu, lijipeng
+- **主要提交者**: liuzhenwei, Sunil Upare, stefankoncarevic
 
 ## AI分析总结
 
-# vLLM 昨日提交分析（共 93 条）
+# vLLM 昨日提交总结（共 93 条）
 
-## 1. 主要更新类型
+## 一、主要更新类型分布
 
-性能优化占比最高，约 20 条，覆盖采样、MoE 内核、KV 写入、注意力与传输协议；Bug 修复约 30 条，涉及注意力、多模态、KV 卸载、FlexAttention、批处理与 Rust 前端；功能新增与模型/硬件支持约 15 条；CI 与依赖治理约 15 条；其余为分层 LM head、XPU 稀疏 MLA 等重构。
+- **性能优化**占比最高，覆盖采样器 Triton top-k/top-p 内核（约 3 倍提速）、MoE Triton 回退阈值、FlashInfer CuTeDSL megakernel 引导、KV 缓存写入与 ROCm 注意力分块优化等。
+- **Bug 修复**约占三分之一，涉及投机解码（SWA padding 跳过、MTP idle 批次 query 长度）、注意力（FlexAttention 块掩码持久化）、多模态、KV 卸载、Rust 前端（视频标记解析、工具调用匹配、reasoning 保留）及 NUMA 绑定、warmup 块 ID 跨池污染等。
+- **功能新增**：CAKE 注意力后端、LoRA 支持 Nomic BERT、EmbeddingGemma2 多模态归一化、KV Offload 监控指标暴露、Nemotron 与 Alpamayo 2 新模型及量化 recipe。
+- **平台适配**：ROCm 占比显著（gfx950 KV 单 wave 写入、MI300~355 FP8/MXFP4 配方、EPLB、gfx115x、DeepSeek V4.1 大步长 MoE），XPU/Intel（Xe3p FP8 内核、通用稀疏 MLA 复用）与 Gaudi 均有推进。
+- **CI/工程治理与重构**：死代码检查 pre-commit、Ruff 禁用 torch.cuda API、依赖升级、Docker 构建，以及稀疏 MLA 类复用、投机解码草稿层结构重构。
 
-## 2. 关键变更与项目方向
+## 二、关键变更与项目方向
 
-- **投机解码持续深化**：分层 LM head 草稿头（#67300）、HY-V4 草稿层 KV 别名、草稿继承 SWA skip 修复、Mooncake 存储不计入草稿长度，围绕低延迟生成的健壮性。
-- **KV 分层与卸载体系完善**：分层查找同步计数器、P2P prefiller 释放、layout 校验、EC Connector 压缩 NIXL 描述符（#71317）、前缀缓存切分优化（#70941）、命中区间合并（#68845），并首次在连接器中处理 Mamba 前缀缓存，使 KV/Offload 成为分布式长上下文服务的关键基础设施。
-- **硬件生态扩张**：AMD/ROCm 最密集——gfx950 KV 写入、MXFP4 MoE（#71570）、DSv4.1 大步 MoE、Llama-3.3-70B FP8 与 Qwen3-235B MXFP4 配方、gfx115x 内核；Intel XPU 重构稀疏 MLA、FP8 内核选择；NVIDIA 侧有 Elastic EP CuteDSL、runai_streamer 流式加载，降低对单一 CUDA 依赖。
-- **Rust 前端成熟化**：线程回收、token 级工具调用匹配、top_k=-1 兼容、transfer 参数转发、KVCR 指标导出，正走向生产可用的 disaggregated serving 与 Anthropic 兼容 API。
-- **CI 质量门禁**：unref 死代码检查进 pre-commit、禁用 torch.cuda 的 Ruff 规则、Transformers 升级至 5.25.1。
+围绕 README "Easy, fast, and cheap LLM serving for everyone" 的愿景，提交沿三条主线展开：
 
-## 3. 对项目的影响
+- **Fast**：分层 LM head 草稿器（#67300）与草稿层 KV 别名深化投机解码；采样与 MoE 内核级优化直接压榨硬件潜力，改善高并发吞吐与延迟尾部。
+- **Cheap**：KV 卸载体系持续完善——Mooncake spec-decode 长度修复、Mamba 检查点、P/D 负载切断、命中范围合并、CPU 缓存 gauges、连接器 ACK 压缩（NIXL descriptors），配合多路量化 recipe 降低显存与算力成本。
+- **Everyone**：AMD/Intel/NVIDIA 三线并进，Rust 前端集中打磨（指标导出、线程生命周期治理）走向生产可用；新增 AMD/ROCm committer，社区治理同步强化。
+- **分布式与长上下文**：PP 微批容量计入等待请求、NIXL 推送下 Mamba 混合、Elastic EP CuteDSL 精度修复、Nemotron Shortcut SDSA decode 上下文并行（#71276）与 batch-sharded sampling（#71333），支撑大规模部署。
+- **RL/训练侧**：routed experts 共享对象、NCCL M2N 共享加载计划，表明训练支撑能力同步加强。
 
-投机解码与 MoE 量化路径的多轮修复提升 DeepSeek、Qwen、MiniMax 等主流模型的生产稳定性；采样提速（Exact Triton top-k/top-p，约 3 倍，#66792）与 MoE 阈值调整直接降低延迟；ROCm/XPU 配方补齐扩大可服务硬件覆盖面；RL 路由共享 cache_salt、NCCL M2N 加载计划补强训练与多模态场景；CI 加固支撑高频合并节奏，降低主干回归风险。
+## 三、对项目的影响
 
-## 4. 值得关注的技术点
+- 短期提升多平台正确性与稳定性，CI 噪声下降，质量护栏随快速迭代同步加固。
+- 中期巩固投机解码、MoE 量化、KV 分层/卸载三大性能主线，直接降低服务单位成本；CAKE 后端与更多量化配方扩大硬件与精度选择矩阵，降低用户调优门槛。
+- KV Offload 可观测性（pending work、events、stats）提升，利好生产容量规划与故障排查，为大规模 disaggregated serving 铺路。
 
-- **Exact Triton top-k/top-p**：语义精确且可移植，有望替代部分 CUDA 专用路径。
-- **CAKE FlashInfer FMHA 后端**（#71023）：新增注意力后端，提供自动调优空间。
-- **PP microbatch 计入等待请求 token**（#70906）：影响流水线并行调度公平性。
-- **Gemma4 末层仅计算 logit 行**（#69422）、**iHC 序列并行阈值可配置**（#70108）：长上下文与大规模集群调优旋钮。
-- **MXFP4 oracle 统一路由**（#71570）与 **AITER Triton**（#69179）：量化 MoE 后端收敛为单一路径。
-- **CuteDSL 缩放后精度修复**（#71423）：弹性专家并行数值正确性关键。
-- **warmup 块 ID 限定 KV 块池**（#67084）、**FlexAttention 块掩码跨编译保留**（#63985）：易被忽视的稳定性修复。
-- **AI 代理协作常态化**：绝大多数提交含 Claude/Codex/vllm-agent 共同署名，需持续关注人工审查质量保障。
+## 四、值得关注的技术点
 
-## 5. 结合 README 的整体影响
+- **分层 LM head 草稿器**与 gfx950 单 wave KV 写入、UMBP 单范围拷贝，体现架构级与访存级双层优化。
+- **MXFP4 oracle 路由**统一 compressed-tensors W4A16 MoE 量化路径，利好新量化标准落地。
+- Triton 内核精确重写与 CuTeDSL megakernel 并存，显示 kernel 层同时押注多种 DSL 生态；`cache_salt` 作用域对象共享等细节反映分布式 KV 协议走向精细化。
+- **AI 代理深度参与开发**：vllm-agent、Claude、OpenAI Codex 高频作为共同作者，AI 辅助已成常态工作流。
 
-README 定位 vLLM 为"人人可用的简易、快速、廉价 LLM 服务"。昨日工作从三维度推进该目标：**速度**上通过投机解码、采样内核、流式加载压低延迟；**廉价**上通过 MXFP4/FP8 量化与多后端支持降低成本；**广度**上通过新增模型、Rust 前端兼容与多硬件 CI 扩大可用场景。项目正从"功能跑通"迈向"极致性能与生产可靠性"阶段，重点强化长上下文、P/D 分离与多硬件部署三条主线，为下一阶段生产级大规模服务奠定基础。
+## 五、整体评价
+
+昨日提交显示 vLLM 正从"能跑"走向"跑得精"：以跨平台性能调优与工程质量加固为重心，借 AI 辅助与 CI 治理维持高吞吐协作。项目在推理性能、硬件覆盖和生产可靠性三个维度的竞争壁垒持续强化，与其"人人可用的低成本 LLM 服务"愿景高度一致，为下一阶段多硬件普惠与生产级部署奠定了坚实基础。
 
 ## 详细提交记录
 
@@ -11992,52 +12100,51 @@ Co-authored-by: vllm-agent <claw@inferact.ai>
 
 - **描述**: A framework for efficient model inference with omni-modality models
 - **语言**: Python
-- **星标数**: 8104
-- **最后更新**: 2026-12-04T04:16:19Z
+- **星标数**: 8109
+- **最后更新**: 2026-12-04T10:38:27Z
 
 ## 提交统计
 
 - **昨日提交总数**: 21
 - **提交者数量**: 12
-- **主要提交者**: Nick Cao, mooncake2026, Weiming Liao
+- **主要提交者**: mooncake2026, Weiming Liao, 汪志鹏
 
 ## AI分析总结
 
-# vllm-omni 昨日提交分析
+# vllm-omni 昨日提交分析（第1/1批，共21条）
 
-## 1. 主要更新类型
+## 1. 主要更新类型分布
 
-- **功能新增**（约 8 条）：新模型/能力支持（Hy-Nomas、SAM 3D、Depth Anything 3、启动基准测试、工作流）
-- **Bug 修复**（约 5 条）：崩溃防护、缓存泄漏、配置保留、空间先验保留
-- **CI/构建**（约 4 条）：依赖升级（Diffusers 0.42.1）、测试重排、环境兼容性
-- **重构**（1 条）：移除内置 FlowMatch Euler 调度器
-- **回滚**（1 条）：revert NPU mindiesd 版本升级（同日又升级，形成反复）
+- **功能新增**：约10条，占比最大（新模型/采样策略/前端工作流等）
+- **Bug修复**：约5条（提示词崩溃、配置丢失、缓存泄漏、空间先验等）
+- **CI/构建**：约4条（依赖升级、测试重排、兼容性跳过）
+- **重构/回滚**：2条（移除vendored调度器、回滚NPU依赖升级）
 
 ## 2. 关键变更点与项目方向的关系
 
-- **Hy-Nomas 系列是本日绝对主线**，横跨模型（undo 操作、历史采样策略、FP8 PixelUMM 解码）、前端（键盘/触控相机控制的流式 demo）。这是面向实时视频交互的多模态能力，直接服务于 README 所述"easy, fast, cheap omni-modality model serving"目标——让交互式视频模型可被低成本部署与操控。
-- **新视觉模型接入**（SAM 3D 人体估计、Depth Anything 3 深度/相机估计）扩展了"omni-modality"的边界，从生成式扩展到感知/3D 估计。
-- **启动基准测试（Startup Benchmarking）** 提供服务启动性能度量，与"fast and cheap"的定位一致。
-- **硬件适配**：Ascend NPU 上 HunyuanImage 3.0 的在线 MoE 量化、NPU Docker 依赖调整，体现对国产硬件生态的持续投入。
+README 定位是"面向所有人的多模态模型服务：简单、快速、低成本"。本次提交围绕三条主线展开：
+
+- **Hy-Nomas（实时视频）生态集中演进**：新增one-segment undo、归档历史采样策略、FP8 PixelUMM解码、流式demo的键鼠/触控相机控制——这是实时视频模态从模型层到前端体验的全栈推进，直接服务于"实时/低成本"目标。
+- **多模态模型矩阵扩展**：新增 SAM 3D Body（3D人体估计）和 Depth Anything 3（深度/相机估计），以及 HunyuanImage 3.0 在 Ascend NPU 上的在线MoE量化——覆盖了视觉理解与生成的更多子领域，并强化NPU硬件生态。
+- **工程健壮性与可维护性**：Diffusers升级至0.42.1、移除vendored FlowMatch Euler调度器（改用上游实现）、INC升级时保留派生配置字段、共享服务器测试重排。
 
 ## 3. 对项目的影响和潜在意义
 
-- 实时视频交互链路（Hy-Nomas）在一天内从模型后端到前端 demo 多点补全，说明该方向正快速收敛为可用产品能力，是项目差异化竞争的关键。
-- FP8 量化与在线 MoE 量化双管齐下，降低推理成本，强化"cheap serving"承诺。
-- Bug 修复集中于健壮性：Ming-Image 畸形 prompt 不再拖垮编排器、MP4 预编码缓存释放、INC 升级保留配置——显著提升生产环境稳定性。
-- 移除 vendored 调度器改用上游实现，减少维护负担并保持与 Diffusers 生态同步（同日升级至 0.42.1）。
+- **降低维护成本**：移除vendored代码、依赖统一升级，减少与上游的漂移风险，契合"低成本"承诺。
+- **生产就绪度提升**：Ming-Image畸形提示词不再crash orchestrator而是返回客户端错误；Minimax-H3释放MP4预编码阶段缓存——这类修复直接减少线上事故面。
+- **基准能力**：新增 Startup Benchmarking 支持，为性能回归和容量规划提供量化抓手。
+- **NPU策略反复**：mindiesd 3.3.1→3.3.3 的升级（#11612）随后被 revert（#11630），说明Ascend依赖升级仍不稳定，需关注后续替代方案。
 
 ## 4. 值得关注的技术点
 
-- **Hy-Nomas 采用 FP8 PixelUMM 解码**：像素级 FP8 量化在视频解码路径的应用，是低比特视觉生成的前沿实践。
-- **one-segment undo 与归档历史采样策略**：实时视频的交互式回退机制，涉及采样状态管理，技术复杂度较高。
-- **AI 辅助开发痕迹明显**：多条提交出现 Codex、Claude 等 co-author，反映项目已大规模采用 AI 协作开发流程。
-- **mindiesd 版本同日升级又回滚**（#11612 升级、#11630 revert）：提示 NPU 依赖升级存在兼容性风险，需关注后续处理。
-- **pidfd_getfd 条件跳过 expandable CUDA IPC**：对老内核环境的兼容性保护。
+- **FP8 PixelUMM 解码**：在Hy-Nomas实时视频路径上引入FP8量化推理，是"fast and cheap"目标在解码侧的关键落地。
+- **在线MoE量化（Ascend）**：针对HunyuanImage 3.0的在线量化方案，体现对国产硬件大模型部署的深度适配。
+- **LLM辅助开发痕迹明显**：多条提交出现 Codex/Claude 等 AI co-author，且Hy-Nomas系列由同一多人协作小组（mooncake2026、SYLAR等）持续推进，反映该项目已形成成熟的多作者+AI辅助工作流。
+- **测试fixture重排与pidfd_getfd跳过**：针对CI环境差异的精细化处理，说明测试套件规模已到需要优化执行顺序的阶段。
 
-## 5. 对项目发展的影响
+## 5. 基于项目背景的发展影响
 
-结合 README 定位，这批提交显示项目正沿三条主线推进：一是**深化实时交互式视频模型**（Hy-Nomas 全栈完善），使其成为招牌能力；二是**拓宽模态覆盖面**（3D、深度估计），兑现 omni-modality 承诺；三是**夯实工程质量**（基准测试、CI 稳定性、依赖治理、健壮性修复），支撑"everyone"都能用的易用性目标。整体来看，项目处于功能快速扩张与工程质量并重的健康阶段，NPU 支持的反复调整则提示跨硬件适配仍是需要持续关注的风险点。
+这批提交显示 vllm-omni 正从"能跑多模态模型"向"多模态生产服务平台"演进：一方面通过Hy-Nomas等实时视频模型和启动基准测试夯实性能与实时性底座；另一方面通过3D/深度估计等新模型拓宽"omni-modality"的边界；同时用一系列Bug修复和依赖治理提升长期可维护性。短期内最值得关注的是Hy-Nomas的持续快速迭代（单日即有4条相关提交）和NPU生态的稳定性问题，二者分别代表项目的技术纵深与硬件横向扩展两大战略方向。
 
 ## 详细提交记录
 
