@@ -99,40 +99,43 @@
 
 - **描述**: SGLang is a high-performance serving framework for large language models and multimodal models.
 - **语言**: Python
-- **星标数**: 39819
-- **最后更新**: 2026-12-14T09:23:53Z
+- **星标数**: 39821
+- **最后更新**: 2026-12-14T09:46:45Z
 
 ## 提交统计
 
 - **昨日提交总数**: 70
 - **提交者数量**: 39
-- **主要提交者**: metamergebot, Xinyuan Tong, Matthew Yeung
+- **主要提交者**: Matthew Yeung, SeanWeiSean, lihaoming45
 
 ## AI分析总结
 
-# SGLang 昨日提交合并分析
+# sgl-project/sglang 昨日提交分析（共 70 条）
 
-## 一、主要更新类型
-昨日共 70 个提交，整体呈现**性能优化为主（约 30 条）、Bug 修复次之（约 26 条）**的格局，另有功能新增约 8 条、文档与重构约 6 条。性能优化覆盖投机解码、HiCache、CUDA Graph、MoE、分布式通信等核心路径；修复集中在扩散模型、HiCache/PP 流水线、NPU/ROCm 兼容性、量化与 CI 稳定性等领域。
+## 1. 主要更新类型
+性能优化占比最大（约 28 条），涵盖投机解码、HiCache、MoE、CUDA Graph 与多注意力内核；Bug 修复近 30 条，集中在多模态扩散模型、分布式推理（PD/PP）、缓存与量化路径；其余为新模型/新接口等功能新增，以及参数规范化、文档重组等重构与文档工作。
 
-## 二、关键变更点与项目方向
-- **投机解码深度优化**：EAGLE 验证树多 CTA 采样、top-p bound 拆分、GDN 压缩提交等，直接强化"Fast inference"核心目标。
-- **KV 缓存与显存管理重构**：MLA prefill 图捕获与 post-capture KV sizing 系列落地，以及基于实测最差形状重放动态设定 KV headroom（系列 1/6）、线性注意力 scratch 迁移，体现系统性内存优化。
-- **HiCache 与 PD 分离**：CTA 配额化 KV 加载、Mamba 状态预取、PD DCP Mooncake 描述符构建，强化长上下文与预填充/解码分离服务能力。
-- **MoE 并行扩展**：允许 FlashInfer CuTe DSL 下混合 EP+TP 标准 dispatch，提升专家并行与张量并行组合的灵活性。
-- **多硬件平台**：NVIDIA（Blackwell/SM120/NVFP4）、AMD（MI355X、ROCm profiler 支持 rocprofv3 区域化采样与 ROCTx Resume/Pause）、NPU（Ascend MXFP4 稀疏 MLA）全面覆盖。
-- **功能新增**：Mori 控制面版本化协议、pi05 RTC 指导、radix-tree 构建为 Rust rlib、DeepSeek-V4 压缩插件。
-- **安全与重构**：orjson RCE 替换为 meteorjson；引入统一 LogitsLayout 契约、benchmark 下传 options 并清理死代码、AMD/NDP 部署文档与 cookbook 重组。
+## 2. 关键变更点
+- **投机解码深度优化**：EAGLE 验证树多 CTA 采样、GDN ReplaySSM 分块提交、top-p 边界分段计算，直接压低解码延迟。
+- **HiCache 与 KV 内存管理**：CTA 配额控制 KV 加载、Mamba 状态与主 KV 并行预取，并基于实测最坏 shape 的 replay 精确规划 capture 后的 KV headroom，资源规划由粗放转向精细化。
+- **分布式推理加固**：Mooncake 描述符构建、版本化控制面协议、PP 异步消息与 KV 分阶段传输修复，支撑大规模 PD 分离部署。
+- **CUDA Graph 架构改进**：后捕获 KV 尺寸调整以 6 步系列提交推进，MLA/DSA 图捕获可覆盖更大 chunked prefill。
+- **MoE 与接口契约**：FlashInfer CuTe DSL 支持标准 dispatch 下混合 EP+TP 并行，提升大规模 MoE 部署灵活性；引入统一 LogitsLayout 抽象，为多后端、多采样策略奠定接口基础。
+- **模型与平台扩张**：GLM-5.2、DeepSeek-V4/V4.1、Qwen3.8/Qwen4、MiniMax M3、Mistral Large 4、Kimi-K3、Gemma4 等新模型落地，覆盖 NVIDIA/AMD/NPU 三平台；AMD 侧补齐 rocprofv3 区域采样并重构 benchmark 选项链路。
+- **多模态修复**：Cache-DiT 禁用时双 transformer 专家释放、逐层 dtype 声明不一致、扩散模型 CI 缓存挂载路径等问题得到修复，夯实视频/图像生成推理的正确性。
+- **安全与工程质量**：以 meteorjson 替换存在 RCE 风险的 orjson，保障供应链安全；死代码清理与参数命名规范化降低技术债。
 
-## 三、值得关注的技术点
-- **Rust 化趋势**：radix-tree 核心向 Rust 迁移，兼顾性能与安全性。
-- **基于 worst-shape replay 的动态内存预算**：以实测重放替代静态估算分配 KV 缓存，是较新颖的资源管理思路。
-- **混合 EP+TP dispatch**：在底层同时利用两种并行策略，对 MoE 推理性能有潜在显著影响。
-- **多 CTA / stream-ordered copy** 等 GPU 编程模式频繁出现，调度粒度持续细化。
-- **AI 辅助开发显著**：大量提交带 Claude/Copilot/Cursor 系列 Co-authored-by 签名，AI 编程助手已深度融入内核级开发流程。
+## 3. 项目影响
+内核级细粒度优化（Triton 分组解码、MoE 单 launch 融合、对称内存 all-reduce 分档）将带来可测量的吞吐与延迟收益，强化与 vLLM 等框架的竞争力；大量分布式与缓存修复降低生产环境风险，提升大规模集群部署稳定性；修复与重构并重的策略表明项目已进入性能与稳定性深化阶段。
 
-## 四、对项目发展的影响
-结合 README 中"Fast inference for LLMs and multimodal models"的定位，昨日提交呈现**三线并进**格局：一是通过投机解码、MoE 融合、CUDA Graph 压榨单机推理性能；二是通过 HiCache、PD 分离、Mori 协议强化大规模分布式服务；三是通过多硬件后端与扩散模型支持拓宽生态。修复类提交减少运行时崩溃、增强生产可靠性，接口重构降低后续开发耦合成本，标注 "(1/6)" 的系列提交也预示持续的改进节奏。总体而言，这批工作为 SGLang 从单一推理引擎演进为覆盖多硬件、多模态的高性能推理基础设施，同时提供了性能护城河与平台广度的实质支撑。
+## 4. 值得关注的技术点
+- KV headroom 系列后续步骤对长上下文与高并发吞吐的实际收益，值得持续跟踪。
+- 投机解码、分布式与缓存的交叉优化，说明性能收益正从单点转向端到端管线。
+- Rust 化迹象：radix-tree 构建为 rlib 供其他 crate 链接，核心数据结构向 Rust 迁移。
+- AI 辅助开发已成常态，多数提交由 Claude/Cursor/Copilot 协作完成。
+
+## 5. 基于 README 背景的发展方向
+SGLang 定位为面向 LLM 与多模态模型的高性能推理框架，当前沿三条主线推进：极致推理性能（投机解码、CUDA Graph、内核融合）、大规模部署能力（PD 分离、PP、HiCache、Mooncake）、广泛模型与硬件覆盖（新模型与三平台适配）。多模态与扩散模型修复密度上升，表明多模态生成推理这条第二增长曲线正在被夯实，整体上巩固了其作为生产级通用推理引擎的地位。
 
 ## 详细提交记录
 
@@ -753,45 +756,44 @@ Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
 
 - **描述**: A high-throughput and memory-efficient inference and serving engine for LLMs
 - **语言**: Python
-- **星标数**: 98851
-- **最后更新**: 2026-12-14T09:01:03Z
+- **星标数**: 98854
+- **最后更新**: 2026-12-14T09:55:07Z
 
 ## 提交统计
 
 - **昨日提交总数**: 27
 - **提交者数量**: 24
-- **主要提交者**: Ge Zhang, Mike-AI-Agent, evan7ang
+- **主要提交者**: evan7ang, Aarushi Jain, W. Jones
 
 ## AI分析总结
 
-## vLLM 昨日提交分析（27 条）
+## vLLM 昨日提交分析（27条）
 
 ### 1. 主要更新类型
-- **Bug 修复**：占比最高（约 14 条），集中在 KV Offload、多模态、编码器缓存（EC）等模块。
-- **性能优化**：KV 卸载关键路径优化、ROCm Monokernel 改进、HiSparse 配置化。
-- **功能新增/增强**：KV 连接器分段前缀加载、Qwen GDN 层批不变性、HiSparse 内存配置。
-- **CI/测试改进**：约 6 条，涉及 GPU 显存峰值控制、ROCm/CPU 平台测试稳定性。
-- **回退**：1 条，回退多页大小混合布局的实验性改动。
+- **Bug修复**：占比最高（约14条），集中在 KV Offload、多模态、编码器缓存等模块
+- **功能新增**：HiSparse 配置项、MultiConnector 分段前缀加载、Qwen GDN 层批量不变性
+- **性能优化**：KV offload 主机关键路径优化、ROCm monokernel 启动器编译优化
+- **CI/测试改进**：约6条，涉及显存峰值控制、ROCm/Intel/CPU 平台测试补强
 
-### 2. 关键变更点与项目方向的关系
-- **KV Offload 成为绝对焦点**（12 条以上）：涵盖锁管理、dtype 推导、HiSparse 布局匹配、统计计数、关键路径解耦、安全回退等。这直接服务于 README 的核心目标——"Easy, fast, and cheap LLM serving"，即通过 KV 缓存分层卸载降低大模型推理的显存成本。
-- **多模态健壮性**：Molmo2 层前缀传递、图像解码选项哈希、OOV logprobs 测试显存限制，体现对多模态推理正确性的持续加固。
-- **EC（Encoder Cache）容错**：KeyError 修复、Ray rank 汇报、远程编码回退，强化分布式场景下的编码器缓存可靠性。
-- **硬件平台覆盖**：ROCm（Strix Halo、R9700、Qwen4Exp PLE 表）、CPU（Intel PP 广播死锁）、NVIDIA（MLA 内核测试），展现跨平台兼容承诺。
+### 2. 关键变更点及与项目方向的关系
+- **KV Offload 成为绝对焦点**（约10条）：涵盖锁管理、内存分配、dtype 推导、布局匹配、指标统计等，直接服务于 README 中"cheap serving"目标——通过 CPU 层级卸载降低 GPU 显存压力
+- **多模态健壮性**：Molmo2 层前缀传递、图片解码选项哈希、编码器缓存竞态修复，保障"everyone"可使用多模态推理
+- **硬件生态扩展**：ROCm（Strix Halo、R9700、Qwen4Exp、Muse Spark）、Intel CPU、NVIDIA 内核测试，体现跨平台承诺
+- **安全与机密计算**：Confidential Computing 下不计时 CPU 卸载传输，显示企业级场景关注
 
 ### 3. 对项目的影响和潜在意义
-- KV Offload 的集中打磨表明该功能正从"可用"走向"生产就绪"：修复并发死锁、路径时序等隐蔽问题，是为大规模部署扫清障碍。
-- 多个性能提交将卸载操作移出主机关键路径，直接提升吞吐，契合"fast"的项目定位。
-- CI 显存治理（70 GiB 峰值削减、测试显存限额）降低社区贡献和 CI 运行成本，符合"cheap"和开放协作理念。
+- KV Offload 模块正从"能用"走向"生产就绪"：大量边界情况修复 + 可观测性指标（hint key/action 统计）表明该子系统已进入深度打磨阶段
+- 机密计算、SleepMode 内存隔离等提交暗示 vLLM 正在向云端多租户和节能场景扩展
+- 混合模型页面大小回退（Revert #67941）说明复杂布局功能在实践中发现风险，团队采取保守策略
 
 ### 4. 值得关注的技术点
-- **HiSparse 深度集成**：新增 `auto_total_host_mem_gib` 配置，并修复其 KV 布局在 OffloadingConnector 中对非 MLA 模型的匹配问题，稀疏索引 + 卸载的组合值得关注。
-- **批不变性（Batch Invariance）**：Qwen GDN 层的批不变性支持对投机解码、并行采样等场景的正确性至关重要。
-- **Confidential Computing 感知**：在机密计算环境下不计时 CPU 卸载传输，体现对安全推理场景的细分支持。
-- **AI 协作痕迹**：大量提交含 Claude/vllm-agent 共同署名，反映项目已深度采用 AI 辅助开发流程。
+- **多条提交由 AI 协作生成**（Claude Opus 5.5、vllm-agent 签名），反映 vLLM 已大规模引入 AI 辅助开发流程
+- 异步加载后管理器锁未释放、零命中查找时未释放 pending commit 等，均为并发/资源管理类深层 bug，修复质量影响系统稳定性
+- MultiConnector 分段前缀加载（#54240）为异构 KV 缓存互联打下基础
+- GDN_ATTN 批量不变性验证（#69488）对投机解码等依赖确定性的功能至关重要
 
-### 5. 对项目发展的整体意义
-结合 README 的定位，这批提交呈现清晰的"夯实底座"特征：围绕 KV 缓存分层这一降本核心持续修复与优化，同时扩展多模态与分布式编码器的稳定性，并在多硬件平台上维持 CI 健康度。项目正从功能扩张期转向以稳定性、性能与可运维性为主的成熟期，这将增强用户在生产环境使用 vLLM 的信心，推动"为所有人提供简易、快速、低成本 LLM 服务"这一愿景的落地。
+### 5. 对项目发展的整体影响
+结合 README 的"Easy, fast, and cheap LLM serving for everyone"愿景，这批提交显示出三条清晰主线：**通过 KV Offload 降低显存成本（cheap）、通过跨硬件 CI 保证广泛可用性（everyone）、通过密集 Bug 修复提升生产可靠性**。项目正从功能快速迭代期转入以稳定性、可运维性和多平台一致性为核心的成熟期，AI 辅助开发的常态化也将显著加速其演进节奏。
 
 ## 详细提交记录
 
@@ -1066,43 +1068,43 @@ Co-authored-by: Tianyu Guo <guoty9@mail2.sysu.edu.cn>
 
 - **昨日提交总数**: 17
 - **提交者数量**: 7
-- **主要提交者**: Zhang Ziyu, y-null, Chendi.Xue
+- **主要提交者**: vOv, Sy03, Zhang Ziyu
 
 ## AI分析总结
 
-# vllm-omni 昨日提交分析（17笔）
+# vllm-omni 昨日提交分析（17 条）
 
 ## 1. 主要更新类型
 
-- **CI/构建基础设施（8笔，约47%）**：全部聚焦 ROCm/AMD 平台，占比最高
-- **模型功能新增（3笔）**：Magenta RealTime 3 双工服务、Ascend MiniMax-H3 推理与量化支持、Qwen3-Omni 张量并行
-- **Bug修复（4笔）**：ROCm Triton 内核精度、MiniMax-H3 VAE 解码、MiniCPM-o 流式重计算
-- **性能优化（1笔）**：MetaX 平台 Q/K RMSNorm 与 RoPE 融合
-- **可观测性（1笔）**：Diffusion VAE 解码计时
+- **Bug 修复**（约 4 条）：ROCm Triton kernel 数值精确性、VAE tile 解码、diffusion 计时、MiniCPM-o 流式重计算
+- **CI/Build 加固**（约 9 条）：ROCm/AMD 测试流水线扩展，占比过半，是当日绝对主力
+- **功能新增**（约 3 条）：Magenta RealTime 3 双工服务、Ascend 上 MindIE-SD SLA 推理与模型加载
+- **性能优化**（1 条）：MetaX 硬件上的 Q/K RMSNorm 与部分 RoPE 融合
 
-## 2. 关键变更点及与项目方向的关系
+## 2. 关键变更点与项目方向的关系
 
-- **ROCm 生态成熟化**：从内核精度修复、/dev/shm 容器配置、AITER 模块预编译到 MI300 上 E2E 测试全量铺开，体现项目正将 AMD GPU 从"可运行"推进到"生产级可靠"阶段
-- **MiniMax-H3 成为多硬件焦点模型**：Ascend（MindIE-SD SLA 推理、merged transformer 加载、W4A4 量化）、MetaX（算子融合）、ROCm（VAE 修复）、Diffusion（分块 MP4 路径）均有投入，说明该模型是当前跨硬件验证的旗舰用例
-- **实时全双工能力**：Magenta RealTime 3 原生双工服务的加入，呼应项目"omni-modality serving"的核心定位，强化实时多模态交互能力
+- README 明确项目定位是"**Easy, fast, and cheap omni-modality model serving**"，当日提交高度围绕这一目标展开：
+  - **多模态服务能力扩展**：新增 Magenta RealTime 3 原生双工（duplex）服务、Qwen3-Omni thinker 支持张量并行，直接增强全双工与大规模部署能力，契合"omni-modality serving"核心叙事。
+  - **硬件生态多元化**：ROCm（AMD）、Ascend（华为）、MetaX、Intel 多平台均有改动，体现"cheap"与普适性的追求——不绑定单一加速器。
+  - **CI 覆盖即质量保障**：MI300 上补齐 READY/MERGE/WEEKLY E2E 用例、/dev/shm 按 GPU 数量扩容、AITER 模块预构建等，是在为多硬件后端提供可回归的质量基线，支撑"easy"（低故障、易部署）。
 
 ## 3. 对项目的影响和潜在意义
 
-- ROCm CI 覆盖面大幅扩展（READY GPU 单测、MERGE/WEEKLY E2E、perf 预热、音频输出上传），显著降低 AMD 平台回归风险，为多硬件民主化目标夯实基础
-- Ascend 侧 MindIE-SD SLA 推理意味着开始关注服务等级指标，从"能跑"转向"可承诺延迟"
-- Qwen3-Omni thinker 支持张量并行提升了大 thinker 模型的可扩展性
+- **ROCm 后端成熟度显著提升**：从 kernel 数值正确性到 CI 门禁升级（MiniMax-H3 DLO DP2 作业升为 Blocking），说明 AMD 路径正从"能跑"走向"可信、可阻断回归"，是生产可用性的重要信号。
+- **MiniMax-H3 成为跨硬件焦点模型**：ROCm、Ascend、MetaX、diffusion 计时多条提交均围绕该模型，表明它已成为项目验证多硬件多模态链路的旗舰用例。
+- **Ascend + MindIE-SD SLA 推理**引入服务等级目标（SLA）概念，意味着项目开始关注推理服务的延迟保障，向真实生产场景靠拢。
+- 大量 Co-author 为 Claude，显示 AI 辅助开发已深度嵌入该仓库的 CI/维护流程。
 
 ## 4. 值得关注的技术点
 
-- **ROCm Triton 内核精确性**：split/shared QK norm 与 RoPE 内核在 AMD 上的数值精确性修复，涉及底层算子正确性
-- **Ascend W4A4 原生量化**与 merged transformer 加载的组合，对边缘/成本敏感场景有意义
-- **MetaX 上 Q/K RMSNorm + 部分 RoPE 融合**是典型的计算图优化，减少 kernel launch 开销
-- **MiniCPM-o K 步流式 prompt 重计算的 codec ledger 机制**，解决了流式场景下状态一致性的难题
-- 多个提交出现 `Co-authored-by: Claude`，反映 AI 辅助开发在 CI/基础设施类工作流中已常态化
+- **ROCm 上的 Triton QK norm/RoPE 精确性**：分片与共享 kernel 的数值一致性问题，是分布式+硬件特化 kernel 的经典难点，直接影响训练/推理数值对齐。
+- **双工（duplex）原生服务**：实时语音类 omni 模型的流式双向交互，涉及打断、重计算（参见 MiniCPM-o codec ledger 修复）等复杂状态管理。
+- **W4A4 与 merged transformer 加载**：Ascend 上的权重量化与权重合并加载，兼顾显存与加载延迟，是"cheap serving"的具体技术路径。
+- **AITER MHA 模块缓存与预构建**：通过模块级缓存加速 perf 预热，反映对冷启动开销的精细化治理。
 
-## 5. 对项目发展的影响
+## 5. 对项目发展的影响（结合 README 背景）
 
-结合 README 中"Easy, fast, and cheap omni-modality model serving for everyone"的愿景，这批提交呈现清晰的三条主线：**硬件多元化**（ROCm/Ascend/MetaX 三线并进）、**模型服务深化**（从单向推理到全双工实时交互、从精度到 SLA）、**工程可靠性提升**（大规模 CI 矩阵与内核级正确性保障）。项目正处于从功能验证向生产就绪过渡的关键期，AMD 与 Ascend 的投入尤其表明其多硬件承诺正在从口号落地为可测试、可阻塞回归的质量基线，这对吸引硬件厂商生态合作和企业用户采用具有直接推动作用。
+在"人人可用的 omni 模态模型服务"这一愿景下，昨日提交呈现清晰的两条主线：**一是横向铺开硬件与模型覆盖面**（ROCm/Ascend/MetaX + Magenta/MiniMax-H3/Qwen3-Omni），降低用户选择门槛；**二是纵向夯实工程质量**（CI 门禁升级、数值精确性修复、SLA 推理），让"fast and cheap"建立在可靠基础之上。二者叠加，推动项目从功能演示期向多硬件生产级服务期过渡，尤其 ROCm 流水线的 Blocking 化预示着 AMD 后端即将达到与主线上游同等的质量水位，对扩大社区采用面具有实质意义。
 
 ## 详细提交记录
 
