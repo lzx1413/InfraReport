@@ -34,35 +34,37 @@
 
 - **昨日提交总数**: 10
 - **提交者数量**: 8
-- **主要提交者**: AWA, Bo Xu, Fazzie
+- **主要提交者**: Yusen Gao, Sylan1024, AWA
 
 ## AI分析总结
 
-## ByteDance-Seed/VeOmni 昨日提交分析
+# VeOmni 昨日提交分析（第 1/1 批，共 10 条）
 
-### 1. 主要更新类型
-- **Bug修复为主**（约7条）：涉及数据分批、损失计算、注意力掩码、数据集状态恢复等核心训练链路。
-- **功能新增**（2条）：FP8 参数 AllGather、Intel XPU 融合 AdamW 内核。
-- **文档更新**（2条）：HunyuanVideo 1.5 示例修正与说明补充。
+## 1. 主要更新类型
+- **Bug 修复为主（约 7 条）**，集中在损失计算、标签掩码、注意力掩码等数值正确性问题
+- **功能新增 2 条**：FP8 参数 AllGather、Intel XPU 融合 AdamW 内核
+- **文档更新 2 条**：示例说明修正、数据集状态恢复相关说明
+- 无大规模重构，属于高频迭代的稳定性与性能打磨阶段
 
-### 2. 关键变更点与项目方向的关系
-- **分布式训练正确性**：`ShardedIterableDataset` 检查点/恢复修复、partial batch 切分与按样本数加权，直接服务于 README 强调的 "Model-Centric Distributed Recipe Zoo"，保障大规模多模态训练的可恢复性与数值正确性。
-- **低精度训练（FP8）深化**：torchao 投影的 tensorwise FP8 AllGather 新增，以及 Ascend 上保留 FP32 gated RMSNorm 中间值，体现对异构硬件上混合精度稳定性的持续打磨。
-- **多硬件后端适配**：Intel XPU、Ascend NPU、NPU eager 路径的修复，表明项目正系统性扩展 beyond GPU 的后端支持。
-- **训练精度细节**：跳过 padded micro batch 计数损失、掩码 ignored labels 后再 gather/scatter log probs，均影响训练 loss 的统计正确性。
+## 2. 关键变更点与项目方向的关系
+- **分布式效率**：为 torchao 投影层引入张量级 FP8 参数 AllGather，直接呼应 README 中"Model-Centric Distributed Recipe Zoo"的分布式训练核心定位
+- **多硬件覆盖**：Intel XPU 融合 AdamW + 拷贝流状态卸载、Ascend NPU 上保留 FP32 门控 RMSNorm 中间量、NPU eager kv_round 免 FP8 转换，强化了跨硬件（XPU/NPU）后端能力
+- **训练数值正确性**：修复 padded micro batch 计入损失 token、忽略标签未在 gather/scatter 前掩码等问题，保障多模态训练的 loss 统计准确
+- **数据管线健壮性**：末尾不完整 batch 拆分、DiT micro batch 按样本数加权、ShardedIterableDataset 断点续训状态恢复，支撑长周期大规模训练
 
-### 3. 对项目的影响和潜在意义
-- 降低大规模训练中静默错误（错误 loss 统计、坏检查点恢复）的风险，提升 recipe 可信度。
-- 扩大硬件覆盖面，有利于社区在国产/替代加速卡上复现论文效果。
-- FP8 通信与优化器内核可降低显存与通信开销，支撑更大模型与更长序列训练。
+## 3. 对项目的影响和潜在意义
+- FP8 AllGather 与融合 AdamW 有望降低通信与优化器开销，提升大模型训练吞吐
+- 一批数值 bug 修复直接改善训练曲线可信度，避免静默的指标偏差
+- 数据集状态恢复补齐了容错短板，增强集群故障恢复能力，对多模态长时训练尤为关键
 
-### 4. 值得关注的技术点
-- **分布式数据状态机**：ShardedIterableDataset 的 shard 级状态序列化设计，是多机数据管道断点续训的关键。
-- **FP8 与数值精度的权衡**：通信走 FP8、归一化保留 FP32 的分层策略，是混合精度工程实践的典型案例。
-- **微批语义**：按样本数加权 DiT micro batch 与 padded batch 过滤，涉及梯度累积的正确实现。
+## 4. 值得关注的技术点
+- **FP8 参数通信**与**梯度/激活 FP8**不同，对参数精度与通信格式的协同设计要求更高
+- XPU 上用**独立 copy stream 做优化器状态卸载**，是隐藏主机-设备传输延迟的典型手法
+- Ascend 上刻意**保留 FP32 RMSNorm 中间结果**，体现对 NPU 低精度数值稳定性的工程取舍
+- GLM-MoE-DSA eager 核与 SDPA 同步支持布尔注意力掩码，显示 MoE 长上下文模型的适配深度
 
-### 5. 结合项目背景的影响
-VeOmni 的目标是提供可扩展的多模态分布式训练配方库。这批提交集中在**正确性与鲁棒性**而非新功能，说明项目正从"能跑"走向"可信、可复现、跨硬件"的成熟阶段。这些修复和优化直接增强 README 中论文所描述训练配方的可靠性，为发布稳定版本和吸引外部复现奠定基础，长远看有助于建立社区对其分布式 recipe 的信任。
+## 5. 对项目发展的整体影响
+这些提交表明 VeOmni 正从"功能搭建"转向"生产级打磨"：一方面持续扩展 FP8、多硬件后端等性能前沿能力，另一方面系统性修补损失统计、数据断点续训等训练基础设施细节。二者结合将提升项目在真实多模态大规模训练场景中的可用性与可信度，巩固其作为模型中心分布式训练方案库的定位，也为论文中提出的 scaling recipe 提供更坚实的工程支撑。总体而言，这批提交虽多为中小型改动，却在正确性、性能与可扩展性三个维度同步推进，符合项目走向成熟稳定期的节奏。
 
 ## 详细提交记录
 
@@ -145,8 +147,8 @@ Signed-off-by: bc15575202581 <bc15575202581@gmail.com>
 
 - **描述**: Lightweight Image Video Action Generation Inference Framework
 - **语言**: Python
-- **星标数**: 3098
-- **最后更新**: 2026-12-15T12:29:20Z
+- **星标数**: 3100
+- **最后更新**: 2026-12-16T07:51:55Z
 
 ## 提交统计
 
@@ -156,29 +158,28 @@ Signed-off-by: bc15575202581 <bc15575202581@gmail.com>
 
 ## AI分析总结
 
-# LightX2V 昨日提交分析（1/1 批，共 2 条）
+## ModelTC/LightX2V 昨日提交分析（批次 1/1）
 
-## 1. 主要更新类型
-两条提交均属**性能优化**（`perf` / GCU 推理路径优化），无新功能、Bug 修复或文档变更。整体集中在推理吞吐与内存带宽效率的提升。
+### 1. 主要更新类型
+- **性能优化**（1条）：LoRA 投影与基础 GEMM 的融合式累加计算。
+- **硬件适配优化**（1条）：Enflame GCU 平台上注意力元数据的缓存与复用，减少主机到设备的数据传输。
 
-## 2. 关键变更点与项目方向的关系
-- **LoRA 融合优化**：将 LoRA up projection 直接累积进 base GEMM 输出（利用 `addmm_` 的 beta=1 尾声），并把 `lora_strength * lora_scale` 的缩放从 `[tokens, out]` 大张量前移到 `[tokens, rank]` 小张量。此举消除了原先对大输出张量的三次额外读写（2–6 GB/轮，针对 MiniMax-H3 FFN 入口投影 37.9k tokens 场景）。
-- **Enflame GCU 注意力元数据复用**：Qwen Image 联合序列偏移在 GCU 上按长度+设备缓存复用；Wan 的偏移在全部注意力路径走 Enflame Flash Attention 时直接初始化到输入 GCU，Q/KV 共享张量时仅转换一次并复用，减少重复的主机→设备传输与 CPU 构建开销。
+### 2. 关键变更点及与项目方向的关系
+- **LoRA 提速**：在 `lora_mode=separate` 模式下，将 LoRA 的缩放乘法下沉到 [tokens, rank] 的小张量上，并用 `addmm_` 的 beta=1 尾声把上投影直接累加进基础 GEMM 输出，消除了对 [tokens, out] 大张量的 2-6 GB 多次读写。基础 GEMM（含量化版本）保持不变，缩放仍为设备端张量，无主机同步。这与 LightX2V 追求视频生成推理极致轻量、高效的方向高度一致。
+- **GCU 平台优化**：缓存 Qwen Image 的 conditioning 索引与最近两次联合序列偏移，Wan 模型在全部注意力路径使用 Enflame Flash Attention 时将偏移初始化在输入 GCU 设备上，并统一转为 int32 以复用，减少重复的 H2D 拷贝与 CPU 端计算。混合后端场景保持原有放置策略，兼容性得到保障。
 
-两条均指向项目"轻量、高效视频生成推理"的核心目标——在不同后端（ROCm AMD GPU、Enflame GCU）上压榨算子与传输开销。
+### 3. 对项目的影响和潜在意义
+- LoRA 优化在 AMD R9700（gfx1201）上实测各线性层提速 1.09x–1.31x，LoRA 的整体开销显著下降，使 LoRA 微调/适配模型的实时推理成本更接近基础模型。
+- GCU 优化在 Enflame 硬件上降低注意力开销与传输延迟（端到端速度提升尚待验证），扩大了 LightX2V 对国产加速卡生态的覆盖，契合其多硬件后端支持的定位。
+- 两条提交均为纯优化路径，不改变数值语义（算术等价、单次舍入），回归风险较低。
 
-## 3. 对项目的影响和潜在意义
-- LoRA 优化在 `separate` 模式带来 1.09x–1.31x 的单算子加速（AMD R9700 实测），且不触碰基础/量化 GEMM，对 BF16 与 FP8 后端均生效，降低了 LoRA 微调模型在长序列推理中的带宽瓶颈。
-- GCU 侧改动减少主机同步与重复拷贝，虽未宣称端到端加速，但为国产 GCU 后端的成熟度与跨硬件一致性打下基础，有助于项目多硬件生态扩展。
+### 4. 值得关注的技术点
+- **尾声融合（epilogue fusion）**：利用 `addmm_` 的 beta=1 原地累加替代独立的 add 张量，前提是输出为 2-D、单位步长且 LoRA dtype 匹配——这种"条件式优化、否则回退原式"的写法值得借鉴。
+- **设备端张量缩放**避免了 host sync，是 GPU/加速卡编程中的关键细节。
+- GCU 侧用"长度+设备"为键的双条目缓存处理偏移复用，兼顾了命中率与内存占用；提交坦承 GCU 验证待完成，体现了工程严谨性。
 
-## 4. 值得关注的技术点
-- **安全的就地累加**：依赖"所有调用点都传入新鲜 GEMM 结果"的前提，用 `addmm_` 尾声省掉显式 add pass；同时保持 scale 为 device 张量，避免 host sync。
-- **精度等价性**：缩放前移"同算术、单次舍入"，并使 `consumer` 模式经 `project_parts` 同样受益。
-- **保守的回退策略**：非 2-D、非单位步长或 dtype 不匹配时保留原表达式，兼容性优先。
-- GCU 提交采用缓存键（length+device）、混合后端保持原放置位置，并以 stub kernel 做 CPU/meta 验证，体现严谨但尚未完成真机验证的状态。
-
-## 5. 对项目发展的整体影响
-结合 README（Apache 2.0、双语文档、Docker 支持的轻量视频生成框架），这两条提交强化了 LightX2V 作为**多后端高性能推理引擎**的定位：一方面在主流 AMD/ROCm 路径上兑现 LoRA 推理的实测性能承诺，另一方面持续打磨 Enflame GCU 等国产加速卡的适配质量。这种"算子级微优化 + 多硬件后端补齐"的双轨推进，有助于项目在保持轻量特性的同时扩展硬件覆盖与用户群体，但 GCU 路径仍需后续真机验证与端到端数据来巩固其优化主张。
+### 5. 对项目发展的影响
+LightX2V 是面向高效视频生成的推理框架，README 显示其强调轻量化、多文档、Docker 部署与广泛硬件支持。这两条提交分别强化了其核心竞争力：一是让 LoRA 适配模型的推理开销大幅压缩，支撑"低成本个性化视频生成"；二是在 Enflame GCU 上补齐优化短板，呼应其多后端（ROCm、GCU 等）适配路线。整体来看，项目正从"功能可用"向"各硬件后端的极致性能打磨"阶段推进，此类细粒度内核级优化将持续巩固其在高效视频推理领域的技术壁垒。
 
 ## 详细提交记录
 
@@ -324,43 +325,80 @@ Co-authored-by: zhangbilang <2045966653@qq.com>
 
 - **描述**: 🤗 Diffusers: State-of-the-art diffusion models for image, video, and audio generation in PyTorch.
 - **语言**: Python
-- **星标数**: 35107
-- **最后更新**: 2026-12-15T15:26:06Z
+- **星标数**: 35117
+- **最后更新**: 2026-12-16T09:53:07Z
 
 ## 提交统计
 
-- **昨日提交总数**: 2
-- **提交者数量**: 2
-- **主要提交者**: Sylvan Liu, Jingya HUANG
+- **昨日提交总数**: 5
+- **提交者数量**: 5
+- **主要提交者**: Linoy Tsaban, Sylvan Liu, equilibrium
 
 ## AI分析总结
 
-# huggingface/diffusers 昨日提交分析（第 1/1 批，共 2 条）
+## huggingface/diffusers 近期提交分析
 
-## 1. 主要更新类型
-- **功能新增**：MiniMax-H3-Image VAE 新增可选的批量分块解码能力。
-- **文档更新**：新增基于 Neuron 硬件、配合 vLLM-Omni 部署 Diffusers 管线的服务指南。
-- **少量重构/清理**：为 Flux2 Klein 系列管线整理时间步（timestep）辅助逻辑，回退已被 vLLM-Omni-Neuron 侧接管的临时变通方案。
+### 1. 主要更新类型
+- **功能新增**：LoRA 训练增强（de-distillation adapter 支持）、Neuron/vLLM-Omni 部署方案、VAE 分块批量解码
+- **API 弃用**：移除远程 VAE 编解码接口（`remote_decode`/`remote_encode`）
+- **文档更新**：Neuron 部署指南、AnyFlow 文档链接修复、功能参数文档化
+- 整体呈现"训练生态扩展 + 推理部署优化 + API 清理"的组合节奏。
 
-## 2. 关键变更点及与项目方向的关系
-- **Neuron + vLLM-Omni 服务化文档（#15249）**：围绕 FLUX.2 Klein 在 AWS Neuron 上的推理部署，经历 PoC、文档撰写、评审修订与方案简化（最终只保留一个由 Klein / Klein inpaint / Klein KV 通过 `# Copied from` 共享的时间步广播辅助函数，原先的 prompt-embeds 与 VAE-latents 变通已交由 vllm-omni-neuron 处理）。这与 diffusers 致力于"跨硬件、跨推理后端高效部署"的方向一致，扩展了 AWS Trainium/Inferentia 生态的官方支持路径。
-- **VAE 批量分块解码（#15392）**：`enable_tiling()` 新增 `tile_decode_batch_size` 参数，使多个等尺寸分块可在一次前向中批量解码；默认值 1 保持与发布版逐块输出逐位一致（bitwise），兼顾性能提升与可复现性。这直接服务于大分辨率图像生成的显存与延迟优化。
+### 2. 关键变更点与项目方向的关系
+- **LoRA 训练扩展**：为 Ideogram 4.6 加入 `--training_adapter_path`，支持 de-distillation adapter，并对齐 ai-toolkit 默认配置与 README 示例。这延续了 Diffusers 不仅做推理、也持续完善轻量化训练（LoRA）工具链的方向，降低社区微调门槛。
+- **部署链路深化**：Neuron + vLLO-Omni 文档贡献了 FLUX.2 Klein 在 AWS Neuron 上的 serving 路径，包括统一的 timestep helper（通过 `# Copied from` 在 Klein/inpaint/KV 管线间共享）。这反映出项目正积极对接硬件厂商（AWS、AMD）与推理框架生态。
+- **性能优化**：MiniMax-H3-Image VAE 引入 `tile_decode_batch_size`，允许等尺寸 tile 批量过解码器，默认值 1 保证与原发布结果逐比特一致——典型的"可选加速、不破坏可复现性"设计。
+- **API 收敛**：弃用 remote VAE 表明项目在清理实验性接口，聚焦核心管线，符合成熟库的演进逻辑。
 
-## 3. 对项目的影响与潜在意义
-- 降低用户在 Neuron 上部署 Diffusers 管线的门槛，形成"官方文档 + 统一辅助代码"的可维护路径，减少未来 Klein 系列管线的重复代码。
-- 为高分辨率图像 VAE 解码提供吞吐量优化选项，同时以默认值不变的方式保证向后兼容，避免影响既有结果对比与基准测试。
-- 两处改动分别从**部署生态**和**核心性能**两个维度强化项目：前者扩大硬件覆盖面，后者提升推理效率。
+### 3. 对项目的影响与潜在意义
+- 训练侧：更多模型获得开箱即用的 LoRA 配方，增强社区活跃度与模型生态粘性。
+- 推理侧：分块批量解码带来实际吞吐提升（尤其大图/高分辨率场景）；Neuron 文档为云部署用户提供官方参考路径，扩大企业采用面。
+- 弃用 remote VAE 属破坏性变更（虽有过渡期），可能影响依赖该功能的下游代码，需关注迁移指南。
+- 文档修复与示例对齐降低了新手上手成本，长期有利于贡献者生态。
 
-## 4. 值得关注的技术点
-- **`# Copied from` 机制的运用**：Klein 三个变体管线共享时间步辅助，体现 diffusers 用注释同步替代继承/工具类的代码复用惯例，审查时需注意该模式带来的同步维护成本。
-- **bitwise 兼容性承诺**：批量解码默认关闭时输出与旧版逐位一致，是库级 API 演进的良好实践——性能优化与结果稳定性解耦。
-- **临时变通方案的回退**：提交历史显示曾把 VAE/prompt-embeds 的 workaround 放在库内，最终收敛为最小改动并上移到推理框架层，说明"问题归属正确层级"的重构思路。
-- 该提交由 AMD 工程师署名，反映硬件厂商对 diffusers 后端优化的持续参与。
+### 4. 值得关注的技术点
+- **逐比特一致性约束下的性能优化**：tile 批量解码默认行为不变，仅在用户显式开启时加速，是库级 API 设计的优秀范例。
+- **`# Copied from` 机制的运用**：Klein 系列管线共享 timestep helper，体现 Diffusers 用代码复制同步来避免跨模型抽象过度的工程取舍。
+- **AI 协作开发常态化**：多个提交标注 Claude 系列模型作为 Co-Authored-By，且经人类维护者（Sayak Paul、Steven Liu）审查合入，预示开源维护流程的新形态。
+- **De-distillation adapter**：涉及 Ideogram 4.6 的去蒸馏训练技巧，对理解该模型的训练配方有参考价值。
 
-## 5. 结合 README 背景对项目发展的影响
-README 表明 diffusers 是 Apache 2.0 许可的 HuggingFace 官方扩散模型库，核心使命是提供统一、可扩展的生成模型推理接口。上述提交延续了这一使命：Neuron 服务文档把库的覆盖面从通用 GPU 扩展到 AWS 专用加速器，批量 VAE 解码则巩固了库在大分辨率场景下的实用性；同时通过精简 Klein 管线内部实现、遵循既定代码同步惯例，保证了代码库在功能扩张中的整洁与一致性。综合来看，这批提交属于"生态扩展 + 性能打磨"型改进，既增强了项目对硬件厂商的吸引力，也维持了其作为行业标准推理库的工程质量。
+### 5. 结合 README 背景的项目发展影响
+README 表明 Diffusers 是 Apache 2.0 许可的 HuggingFace 官方扩散模型库。本批提交整体服务于三大主线：**拓宽模型覆盖**（Ideogram、MiniMax、FLUX.2 Klein 的持续接入）、**打通软硬协同**（AMD 批量解码、AWS Neuron serving）、**精简核心 API**（弃用远程 VAE）。这使 Diffusers 从单纯的"扩散模型推理/训练工具箱"向"覆盖训练—优化—多硬件部署全链路的基础设施"演进。短期内最显著的收益是文档与训练配方的完善，中长期则依赖部署生态（vLLM-Omni、Neuron）的实际采用率来兑现价值；同时 API 弃用提醒下游用户及时跟进迁移，以保持兼容性。
 
 ## 详细提交记录
+
+### [0477ce9](https://github.com/huggingface/diffusers/commit/0477ce95f333da6b8e27c7f4df0a37ec615d310d)
+
+- **作者**: Linoy Tsaban
+- **时间**: 2026-12-15T20:54:33Z
+- **提交信息**: [LoRA] Ideogram 4.6 training (#15560)
+
+* [LoRA] Ideogram 4.6: add --training_adapter_path for de-distillation adapters
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* [LoRA] Ideogram 4.6: use ai-toolkit defaults with the training adapter in the README example
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Sayak Paul <spsayakpaul@gmail.com>
+
+### [3c09378](https://github.com/huggingface/diffusers/commit/3c093786ccc9ec4edcd57e59abbb112b3ca8cd2f)
+
+- **作者**: YiYi Xu
+- **时间**: 2026-12-15T19:24:29Z
+- **提交信息**: Deprecate remote VAE (`remote_decode` and `remote_encode`) (#15615)
+
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+
+### [3e686b7](https://github.com/huggingface/diffusers/commit/3e686b7e02e974575b85e5b0511a98df2432e8ad)
+
+- **作者**: equilibrium
+- **时间**: 2026-12-15T18:33:39Z
+- **提交信息**: [docs] Fix broken URLs in AnyFlow docs, examples and scripts (#15610)
 
 ### [a83cd62](https://github.com/huggingface/diffusers/commit/a83cd629b88fae29b533e7eb52909a3a669ae506)
 
@@ -431,56 +469,159 @@ Co-authored-by: YiYi Xu <yixu310@gmail.com>
 
 - **描述**: SGLang is a high-performance serving framework for large language models and multimodal models.
 - **语言**: Python
-- **星标数**: 39871
-- **最后更新**: 2026-12-15T15:45:33Z
+- **星标数**: 39901
+- **最后更新**: 2026-12-16T08:49:36Z
 
 ## 提交统计
 
-- **昨日提交总数**: 67
-- **提交者数量**: 36
-- **主要提交者**: Lee Nau, Mick, Xiaoyu Zhang
+- **昨日提交总数**: 81
+- **提交者数量**: 42
+- **主要提交者**: Neil Gollapudi, Lianmin Zheng, shun8686
 
 ## AI分析总结
 
-# SGLang 昨日提交综合分析（共 67 条）
+# SGLang 昨日提交分析（共 81 条）
 
-## 一、主要更新类型
+## 1. 主要更新类型分布
+- **性能优化（约 15 条）**：投机采样（dspark/dflash/DSV4）内核融合、MoE 优化、NPU 算子加速、Mamba2 内核预编译等，占比最高。
+- **Bug 修复（约 25 条）**：覆盖引擎、调度器、分词器、分布式 PD 部署、NPU 兼容、VLM、diffusion、Torch 版本兼容等核心模块。
+- **功能新增（约 16 条）**：分布式 KV 共享、FP4 KV 缓存、视频生成、权重重载工厂、Router 自适应调度、采样水印等。
+- **文档/Cookbook（约 13 条）**：DeepSeek-V4.1、CPU/Intel/AMD 配置、社区部署笔记。
+- **CI 与测试（约 22 条）**：权限管理、Docker 发布、缓存治理、构造器规范、覆盖率补充。
 
-- **Bug 修复**约 27 条，占比最高，集中在分布式、调度器、rid 安全校验、投机解码与扩散回退等核心链路。
-- **性能优化**约 12 条，覆盖投机解码（DFlash/DSpark/dsv4）、MoE 融合、Mamba2 prefill 预编译等热点路径。
-- **功能新增**约 12 条，重点为 NPU 生态、TTFT 自适应路由、HunyuanVideo-1.5 与低比特 KV 缓存。
-- **测试与重构**约 14 条，持续梳理内核注册、环境读取与测试矩阵。
-- **文档/Cookbook** 约 10 条，多为部署指南与硬件配置更新。
+## 2. 关键变更点及与项目方向的关系
+- **投机采样持续深化**：dspark draft block 校验修复、早验证注意力元数据融合、采样水印支持、Simulator 支持 DFLASH 与两阶段 draft，直接服务于低延迟推理核心目标。
+- **多硬件生态扩展**：AMD（gfx950 MXFP4、W4A16 融合）、Intel XPU、NPU/Ascend（MLA/DSA token sharding、CANN 加速、DeepSeek-V4.1 radix cache）、NVIDIA GB300/H200，体现跨平台战略。
+- **分布式部署健壮性**：分散式 PD 对端元数据校验、KV 校验和覆盖 DSA 尾部描述符，提升数据一致性；SupernodeLinker 的 L1/L3 KV 共享后端使超节点共享进度达 5/9。
+- **扩散与多模态**：HunyuanVideo-1.5 文生视频/图生视频支持、FP4 KV 缓存、无 CPU sgl-kernel 回退修复，从 LLM 推理向多模态生成扩张。
+- **安全与健壮性**：health-check 前缀 rid 双入口拒绝、`--trust-request-chat-template` 全路由生效、进程组隔离修复。
 
-## 二、关键变更点
+## 3. 对项目的影响与潜在意义
+投机采样、MoE 与 NPU 优化持续压低端到端延迟；权重 offloader 公共工厂与 post-load hook 为大模型外存加载提供可扩展接口；PD 一致性修复与超节点 KV 共享推进大规模分布式成熟度；CI 权限细化、Docker 分仓发布与测试规范化提升协作与发布可靠性；多处安全修复降低多租户风险。
 
-- **多硬件平台扩张**：NPU 提交密集（HiCache、DCP token sharding、prefill 图上下文、logits 修复）；AMD 有 Quark W4A16 融合与 ROCm 垫片；Intel 补齐 AutoRound MXFP 量化与 Arc B 系列配置，直接支撑跨平台定位。
-- **投机解码打磨**：早期验证与 draft attention 元数据融合、采样参数单次 Triton 启动、Corrector 启动融合，以及 DFlash 默认 use_hc 修复，持续压低解码延迟。
-- **调度与路由智能化**：新增基于 TTFT 的自适应负载均衡路由（含 L3 遥测），调度从纯队列长度转向时延感知。
-- **PD 分离可靠性**：KV 校验和覆盖状态行、拒绝元数据布局不匹配的 peer，强化分离式部署的数据完整性。
-- **超级节点 KV 共享**：SupernodeLinker L1/L3 后端落地，推进多机 KV 复用。
-- **多模态与低精度**：HunyuanVideo-1.5 文生/图生视频支持，以及 Qwen4 QSA 的 fp4_e4m3_block16 KV 缓存，分别拓展模型广度与压缩深度。
-- **安全加固**：tokenizer_manager 与 sglang-server 拒绝携带健康检查前缀的客户端 rid，防止请求 ID 冲突或伪造。
-- **工程体验**：CUDA 13.4 torch 构建警告提示、无 CPU sgl-kernel 时回退原生 norm、CI 缓存隔离修复。
+## 4. 值得关注的技术点
+- **采样水印 + 投机验证结合**（#56417），兼顾可追溯性与加速。
+- **FP4 KV 缓存**（#55684）配合 prefill-only 拒绝测试（#58228），以更低显存提升吞吐。
+- **Mamba2 prefill 内核预编译**（#51984）消除首请求延迟抖动。
+- **Torch 2.15 兼容修复**（#57849）与 CUDA 13.4 双重告警（#57121），主动跟进上游迭代。
+- **EmbeddingPool 槽位并发重用**（#56684）、mamba COW 状态清理（#50631）涉及底层并发正确性。
+- **测试工程化**：禁止 `__new__` 绕过构造器、DFlash/DSpark 通过构造器构建草稿，提升回归价值。
+- 内核注册/运行时分发/测试矩阵统一（#58085），长期降低维护成本。
 
-## 三、项目影响与潜在意义
-
-生产稳定性显著提升，分布式进程组、Diffusion LoRA、并发 EmbeddingPool 等边界场景得到修复。性能优化集中于投机解码与 MoE 融合，有望在 H200、AMD gfx942 等硬件上获得更优吞吐。fp4 KV 缓存为未来更激进的低精度推理铺路，可能成为 Qwen 系列部署的关键优化。Cookbook 密集更新（Amazon Ergo、SemiAnalysis、Intel/AMD/NPU 配置）降低部署门槛，扩大生态采用面。测试与内核注册重构为后续硬件适配提供可维护基础。
-
-## 四、值得关注的技术点
-
-- **内核注册与运行时分发统一**（#58085）：长期重构，值得跟踪其降低新硬件接入成本的效果。
-- **TTFT 感知自适应调度**（#56952）：路由策略的重要升级。
-- **PD 校验和覆盖状态行**（#58162）：体现对分离部署正确性的深入投入。
-- **Mamba2 prefill 内核预编译**（#51984）：将编译开销移出服务路径，改善冷启动与首请求延迟。
-- **CI 反模式治理**（#58205）：禁止测试经 `__new__` 绕过构造函数，配合测试旁路清理提升测试真实性。
-- **AMD muse-spark 测试修复**（#58153）：反映多后端并行开发的维护成本。
-
-## 五、整体判断
-
-SGLang 正处于"多硬件扩张 + 核心链路加固 + 性能深水区优化"三线并进阶段，在保持 NVIDIA 领先的同时系统性补齐 NPU/AMD/CPU 生态，用测试与重构偿还技术债，并通过 Cookbook、路由调度与环境友好型回退提升易用性和服务质量。从 LLM 推理向统一多模态推理引擎演进的趋势愈发清晰，项目正从"快速推理引擎"转向"覆盖模型类型更广、精度档位更全、部署门槛更低的可大规模生产部署的多平台推理平台"，为其在竞争激烈的市场中保持差异化奠定了基础。
+## 5. 对项目发展的整体影响
+SGLang 正处于性能深水区与生态扩张并行的阶段：一方面通过投机采样内核融合、FP4 KV、自适应调度等压榨延迟，巩固性能标签；另一方面以 cookbook、跨硬件支持、扩散模型和 CI 治理扩大用户与贡献者基础。测试与重构的持续投入表明项目在快速迭代中注重工程质量，正从单一 LLM 推理引擎演进为覆盖多模态、多硬件、多部署形态的综合推理平台，为更大规模生产部署奠定基础。
 
 ## 详细提交记录
+
+### [c9888b3](https://github.com/sgl-project/sglang/commit/c9888b33bb2b029325101106e22be981c0013cf9)
+
+- **作者**: Baizhou Zhang
+- **时间**: 2026-12-15T23:58:57Z
+- **提交信息**: [CI] permissions: Grant CI permissions to Jzz1943 (#58562)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [26be98e](https://github.com/sgl-project/sglang/commit/26be98e59faf7e300a5109d09b242732a3e79209)
+
+- **作者**: em-dreyer
+- **时间**: 2026-12-15T23:45:46Z
+- **提交信息**: [Test] mem_cache: Stub checkpoint_manager in the PP stage-capacity test (#58557)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [48c36f1](https://github.com/sgl-project/sglang/commit/48c36f1078f898925a0d9c8bfa09f89bea8bee97)
+
+- **作者**: Satoshi Kawasaki
+- **时间**: 2026-12-15T23:22:43Z
+- **提交信息**: [Feat] offloader: Add a public weight offloader factory and post-load hook (#43603)
+
+Co-authored-by: Po-Han Huang <pohanh@nvidia.com>
+
+### [40fa100](https://github.com/sgl-project/sglang/commit/40fa10022ceab0c782dd59ce956b70551fbb5c1c)
+
+- **作者**: Baizhou Zhang
+- **时间**: 2026-12-15T22:29:11Z
+- **提交信息**: [CI] release: Grant statuses: read to the XPU PR tests in release-branch-cut (#58556)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [f3b5548](https://github.com/sgl-project/sglang/commit/f3b5548998c1636618d459e4acf943dd5b4eb299)
+
+- **作者**: Baizhou Zhang
+- **时间**: 2026-12-15T22:26:07Z
+- **提交信息**: [CI] release: Remove the bot-bump-kernel-version-to-sglang workflow (#58554)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [43fbbef](https://github.com/sgl-project/sglang/commit/43fbbef18a4132e22c70b510ed432d9996271238)
+
+- **作者**: Baizhou Zhang
+- **时间**: 2026-12-15T22:13:34Z
+- **提交信息**: [CI] docker: Publish each image family to its own lmsysorg Docker Hub repo (#58302)
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [7b9d2d4](https://github.com/sgl-project/sglang/commit/7b9d2d4ee0090101088f9b5232ec83d8bdc5499a)
+
+- **作者**: Mick
+- **时间**: 2026-12-15T22:07:43Z
+- **提交信息**: [Doc] cookbook: Add computer-use guidance and per-checkpoint sampling to DeepSeek-V4.1 (#58544)
+
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [c25473c](https://github.com/sgl-project/sglang/commit/c25473cf1a07de76ada533615809dfd252556b00)
+
+- **作者**: MANOJ KUMAR YADAV
+- **时间**: 2026-12-15T20:36:26Z
+- **提交信息**: [CI] [NVIDIA] runners: Add native non-root GB300 execution (#55503)
+
+Co-authored-by: Emmett Dreyer <emmett.dreyer@radixark.ai>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [b882a9c](https://github.com/sgl-project/sglang/commit/b882a9c8445cfa6c371bfe5f76b0d54447237e64)
+
+- **作者**: Thomas Wang
+- **时间**: 2026-12-15T19:36:37Z
+- **提交信息**: [Fix] [AMD] dspark: Run the dspark draft block on the draft SWA verify kernel (#58364)
+
+### [8685707](https://github.com/sgl-project/sglang/commit/86857079f1f764e1cd456bc8ecf1c869d387fec7)
+
+- **作者**: Thomas Wang
+- **时间**: 2026-12-15T19:33:51Z
+- **提交信息**: [Feat] [AMD] ergo: Enable ergo mxfp4 checkpoint with tep on gfx950 (#58301)
+
+### [a4bed58](https://github.com/sgl-project/sglang/commit/a4bed58e1d5525fb159738a132f2e059593c2d36)
+
+- **作者**: Lianmin Zheng
+- **时间**: 2026-12-15T19:24:08Z
+- **提交信息**: [CI] permissions: Grant CI permissions to the Meta TLX kernel team (#58531)
+
+### [7aa3c2d](https://github.com/sgl-project/sglang/commit/7aa3c2d6172447a818a4b1d23b9db3888baaa335)
+
+- **作者**: Neil Gollapudi
+- **时间**: 2026-12-15T17:39:16Z
+- **提交信息**: [Feat] sampling: Support watermarks in sampled speculative verification (#56417)
+
+Co-authored-by: Jimmy Shong <69131491+Jiminator@users.noreply.github.com>
+
+### [58f2b2f](https://github.com/sgl-project/sglang/commit/58f2b2f7404036802a98d1760d7cf44fdc981d5b)
+
+- **作者**: Mick
+- **时间**: 2026-12-15T16:54:11Z
+- **提交信息**: [Test] diffusion: Add residency planner tests and unpack the four-field layerwise tuning (#58166)
+
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [b414f8b](https://github.com/sgl-project/sglang/commit/b414f8b8adacbc6bd7d899291f859f79ce4c0e0f)
+
+- **作者**: Mick
+- **时间**: 2026-12-15T16:46:39Z
+- **提交信息**: [Fix] diffusion: Count split checkpoint views once in layerwise mapped bytes (#58179)
+
+Co-authored-by: Mick Qian <mickqian@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 ### [c768541](https://github.com/sgl-project/sglang/commit/c768541c5ee6416d2b78910661538c9c92ba4693)
 
@@ -1006,47 +1147,70 @@ Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 - **描述**: A PyTorch-native inference engine with cache, parallelism, quantization and cpu offload for DiTs.
 - **语言**: Python
-- **星标数**: 1317
-- **最后更新**: 2026-12-13T08:13:05Z
+- **星标数**: 1318
+- **最后更新**: 2026-12-16T07:32:48Z
 
 ## 提交统计
 
-- **昨日提交总数**: 16
+- **昨日提交总数**: 17
 - **提交者数量**: 2
 - **主要提交者**: cflin27, DefTruth
 
 ## AI分析总结
 
-## 仓库 cache-dit 昨日提交总结（16 次提交）
+# 昨日提交分析总结（vipshop/cache-dit）
 
-### 1. 主要更新类型
-- **功能新增**：缓存 v2（per-block）核心契约与设计、review-bot 发现优先级评级
-- **Bug 修复**：torch.compile 兼容、ControlNet 兼容、review-bot 结构化 verdict 解析与安全加固
-- **重构**：patch functors 迁移到模型规范化通道
-- **测试与 CI**：确定性并发测试、v2 CPU 测试工作流
-- **文档**：v2 设计指南、skill 覆盖矩阵、开发者指南
+## 1. 主要更新类型
 
-### 2. 关键变更点与项目方向的关系
-- **缓存 v2 落地主线**（#1529→#1544→#1548）：为所有 patch functors 建立 per-block v2 契约，随后重构为模型规范化通道（normalization passes），最终修复 v2 块在 `torch.compile` 下的可追踪性。这与 README 中"Cache + 原生 PyTorch 推理引擎"的核心定位直接对应——让缓存机制在图编译场景下依然正确工作，是缓存引擎走向生产可用的关键一步。
-- **模型兼容性维护**（#1530）：修复当前 Diffusers 版本下 Qwen-Image ControlNet 的缓存丢失与 offload 命中，保障多模型生态兼容。
-- **review-bot 体系成熟化**（#1531–#1541）：从 verdict 解析 bug 修复、安全加固（GH_TOKEN 泄漏、路径/环境变量脱敏）、严重度评级表格化，到发布格式统一（bot header + 感谢行），形成一套完整的自动化代码评审闭环。
+- **功能新增**：Ascend 单 NPU 支持 FLUX.2-klein-4B 图像编辑、cache v2 逐块契约、review bot 优先级评分
+- **Bug 修复**：torch.compile 下 v2 块计算可追溯性、Qwen-Image ControlNet 兼容、结构化 verdict 解析、GH_TOKEN 日志泄露
+- **重构**：patch functors 迁移到模型规范化通道（normalization passes）
+- **测试**：自动探测并发测试确定性化、新增 cache v2 CPU 测试工作流
+- **文档**：v2 设计指南与架构图、开发者技能表、review bot 指南
 
-### 3. 对项目的影响和潜在意义
-- 缓存 v2 从"契约定义"演进到"编译兼容"，标志着核心缓存架构进入可部署阶段，`torch.compile` 支持显著提升推理性能潜力。
-- 规范化通道重构降低了后续缓存优化的扩展成本，为更多模型/块类型接入铺路。
-- review-bot 的安全与质量加固降低了开源协作的运营风险，自动化评审能力可加速贡献吞吐。
-- 测试确定化与 CI 覆盖提升，增强了回归防护。
+## 2. 关键变更点与项目方向的关系
 
-### 4. 值得关注的技术点
-- **torch.compile 与缓存追踪的兼容**：v2 块计算需在编译图中保持 traceable，涉及 graph break / fake tensor 等底层交互。
-- **GH_TOKEN 泄漏防护方案**：通过 `persist-credentials` + 从 git config extraheader 解码，避免 GitHub Actions step env 日志暴露密钥——是 Actions 安全的实践范例。
-- **redact() 全面脱敏机制**：对 HOME、workspace、HF 模型路径等做系统性替换，配合不可信指令的动态 code fence 包裹，体现纵深防御思想。
-- **codebuddy 结构化输出兼容**：`structured_output.data` 嵌套解析问题的定位与修复，展示了 LLM 工程化中的实际坑点。
+- **Ascend 硬件扩展**：将图像编辑能力从 GPU 推广到国产 NPU（Ray 单卡），契合项目"PyTorch 原生推理引擎"的多后端定位。
+- **Cache v2 体系收敛**：通过规范化通道重构、逐块契约、torch.compile 兼容修复和设计文档，把 v2 缓存从分散的 patch 机制升级为统一、可编译、可测试的架构，直接强化 README 中的核心卖点——Cache 加速。
+- **Review bot 成熟化**：约半数提交（8/17）打磨自动化代码评审机器人——安全加固（token 脱敏、路径泄露扫描）、结构化输出解析、优先级评分、技能预加载——这是项目工程质量基建的大幅投入。
 
-### 5. 对项目发展的整体影响
-结合 README 中"带缓存、并行、量化与 CPU offload 的 PyTorch 原生 DiT 推理引擎"定位，本批提交呈现两条主线的同步推进：一是**缓存引擎内核**（v2 架构 + 编译兼容 + 模型兼容）正从功能开发转向生产硬化；二是**开发流程基建**（review-bot + skills 文档体系）在支撑前者高效演进。二者共同指向一个目标：让 cache-dit 在真实推理场景中稳定、高性能、易维护地服务 DiT 工作负载，并为后续并行、量化等能力的缓存集成奠定架构基础。
+## 3. 对项目的影响和潜在意义
+
+- **性能与生态**：cache v2 稳定后可为 DiT 推理提供更可靠的加速；Qwen-Image ControlNet 修复保住了主流模型兼容性，避免 Diffusers 升级导致的功能回归。
+- **硬件覆盖**：Ascend 支持降低国产算力使用门槛，对国内部署场景意义明显。
+- **协作效率**：review bot 的安全与输出规范化减少了人工评审负担，同时防止敏感信息外泄，适合开源社区规模化贡献。
+
+## 4. 值得关注的技术点
+
+- **torch.compile 与缓存交互**：v2 块需在图编译下保持可追溯，这是动态缓存机制与静态图编译的经典难题。
+- **GH_TOKEN 隐藏策略**：GitHub Actions 会打印 step 环境变量，改用 `persist-credentials` + 从 git config 解码 extraheader 的方案是较巧妙的实践。
+- **结构化输出兼容**：`structured_output.data` 嵌套解析问题说明 bot 对不同模型返回格式的鲁棒性仍在打磨。
+- **规范化通道设计**：用 normalization passes 替代分散的 patch functors，是面向可维护性的架构演进。
+
+## 5. 对项目发展的整体影响
+
+基于 README，cache-dit 的目标是提供集缓存、并行、量化、CPU offload 于一体的 DiT 推理引擎。昨日提交呈现**双轨并进**的态势：一条线通过 cache v2 的重构与修复夯实核心加速能力，使其在 torch.compile 等现代 PyTorch 特性下可靠工作；另一条线通过 Ascend 支持拓宽硬件版图。而大量 review bot 投入则表明项目正从功能驱动转向**工程基建与社区协作并重**的成熟阶段，为后续高频贡献和跨硬件扩展奠定基础。
 
 ## 详细提交记录
+
+### [0050f87](https://github.com/vipshop/cache-dit/commit/0050f873df8a668c19b248af3162189fbfcf3417)
+
+- **作者**: cflin27
+- **时间**: 2026-12-15T16:43:01Z
+- **提交信息**: feat(ascend): support FLUX.2-klein-4B image editing on single-NPU Ray (#1542)
+
+* feat(serve): enable FLUX.2-klein-4B edits on single-NPU Ascend Ray
+
+Signed-off-by: cflin27 <cflin27@gmail.com>
+
+* docs: clarify offline image inputs and checkpoint selection for Ascend edits
+
+Signed-off-by: cflin27 <cflin27@gmail.com>
+
+---------
+
+Signed-off-by: cflin27 <cflin27@gmail.com>
+Co-authored-by: DefTruth <31974251+DefTruth@users.noreply.github.com>
 
 ### [afd4d29](https://github.com/vipshop/cache-dit/commit/afd4d2934be025b40501df9d77efd0ce6bd859a5)
 
@@ -1279,46 +1443,360 @@ PR #1512, #1523 and #1530.
 
 - **描述**: A high-throughput and memory-efficient inference and serving engine for LLMs
 - **语言**: Python
-- **星标数**: 98878
-- **最后更新**: 2026-12-15T15:54:29Z
+- **星标数**: 98936
+- **最后更新**: 2026-12-16T09:46:21Z
 
 ## 提交统计
 
-- **昨日提交总数**: 77
-- **提交者数量**: 66
-- **主要提交者**: yiminghub2024, Jade Zheng, Christopher Swenor
+- **昨日提交总数**: 108
+- **提交者数量**: 92
+- **主要提交者**: Matthew Bonanni, Clinton Thomas, cui
 
 ## AI分析总结
 
-# vLLM 昨日提交分析（共 77 条）
+# vLLM 昨日提交分析（共 108 条）
 
-## 一、主要更新类型分布
+## 1. 主要更新类型分布
 
-昨日 77 条提交以 **Bug 修复**（约 28 条）和 **性能优化**（约 14 条）为主，**功能新增** 约 17 条，**重构/清理** 约 6 条，**构建/CI/文档** 约 12 条。整体呈现平台能力扩展与稳定性加固并行的迭代节奏。
+- **Bug 修复**：约 35%，集中在 ROCm 后端、Rust 前端、KV Offload、量化、调度器、PCP 分片等模块。
+- **性能优化**：约 20%，涉及 AITER/MoE 内核、CUDA Graph、序列并行、KV 缓存等。
+- **功能新增**：约 25%，涵盖新模型（Clipstral、Gemma 4、Qwen4Exp、MiMo-V2 等）、新后端与新特性（PCP、HiSparse、投机解码）。
+- **重构**：约 7%，包括死代码清理、组件封装、辅助函数去重。
+- **CI/构建/文档**：约 13%，涵盖 Torch ABI 迁移、CUTLASS 固定、pytest 配置与文档修正。
 
-## 二、关键变更点及与项目方向的关系
+## 2. 关键变更点与项目方向
 
-- **多后端硬件生态持续扩展**：ROCm（gfx11x/gfx12、RDNA4、Mamba 写后读竞争修复）、Intel XPU（int4 重排、UE8M0 scale 修复、序列并行）、CPU 均获得内核迁移与优化；新增 Hygon BW1100 DCU 上 GLM-5.3 的 Recipe。多个自定义扩展迁移至 torch stable ABI，降低跨平台维护负担。
-- **新模型密集适配**：DeepSeek v4.1、Qwen4Exp、Qwen3.6、Cohere DSpark、Gemma 4 等获得量化、草稿层、EPLB 等支持，新模型上线速度是核心竞争力。
-- **量化能力扩展**：全注意力层 NVFP4 KV 缓存 + 滑窗层 FP8 混合量化、MXFP4→FP8 重量化（power-of-two block scales）、compressed-tensors MXFP6 MoE 专家权重，直接服务"低成本"目标。
-- **MoE 与投机解码调优**：Triton FusedMoE 多配置调优、DSpark 草稿 MoE 层 EPLB、MoE 专家 ID 查询去 GPU 同步、FlashInfer GDN 预填充保持批不变性，指向高吞吐与低延迟。
-- **分布式与 KV 管理深化**：PCP 在 NIXL/Mooncake 双路径落地、KV 校验加入 PCP/DCP 支持、LMCacheMPConnector、EPLB 故障上报、MRV2 内存分片、调度器同步 KV 加载失败后排空陈旧输出，夯实分布式正确性底座。
-- **Rust 前端成熟化**：Anthropic Messages `tool_addition`、Responses API `agent_message` 输入、SSE 容错、流式错误处理，补齐 Agent 框架对接面。
-- **安全与依赖规范**：OpenCV 视频解码进程隔离、connector 缓存限制、CUTLASS 4.8.1 固定、vllm-flash-attn 升级，利于可复现构建与生产部署。
+- **ROCm 生态深化**（约 18 条）：AITIER 内核迁移 torch stable ABI、RDNA4 支持、EPLB 集成与容错改进、Qwen3.8/DSv4.1 性能调优，直接扩大 AMD 硬件覆盖。
+- **硬件与后端多元化**：CPU 注意力（MiMo-V2）、XPU 序列并行与 int4、Hygon DCU、CUTLASS 4.8.1 支持 SM107，延续跨平台目标。
+- **量化技术深入**：MXFP4→FP8 MoE 重量化、NVFP4 KV Cache、MXFP6 MoE、UE8M0 激活缩放，低比特推理持续成为核心竞争力。
+- **KV 缓存与分布式推理**：LMCacheMPConnector、HF3FS 指标、PCP/DCP 校验和、Mamba/GDN 状态卸载、NIXL 启用 PCP 预填充、Mooncake 请求模式 PCP，强化长上下文与大规模集群能力。
+- **稀疏注意力与 HiSparse**：NVFP4 QSA KV 缓存、稀疏注意力 recipe、ShardQ 崩溃修复，显示稀疏推理路径持续投入。
+- **投机解码**：Cohere DSpark 独立草稿、DeepSeek DSpark 继承目标量化配置。
+- **Rust 前端成熟化**：默认改为 auto、tool_addition、agent_message、并发限制、流式错误处理、ZeroMQ 升级，正走向生产可用。
+- **前端 API 健壮性**：Unicode logprob 偏移修复、null chat_template_kwargs 处理，提升 OpenAI 兼容稳定性。
 
-## 三、值得关注的技术点
+## 3. 对项目的影响与潜在意义
 
-1. NVFP4/FP8 分层差异化量化对长上下文收益显著；
-2. 调度器陈旧输出排空机制属深层正确性修复；
-3. 批不变性约束下的高性能 kernel 引入兼顾确定性语义；
-4. 投机解码生态（DSv4.1、DSpark、NVFP4 KV）正成为一等公民；
-5. 大量提交由 Claude/Codex/vllm-agent 共同署名，人机协同开发已成常态。
+- AMD 平台可用性与性能显著提升，增强异构硬件生态竞争力。
+- 多后端修复降低用户迁移门槛，KV 传输与调度器健壮性修复（如 KV 加载失败时排空过期输出）为超长上下文与生产部署铺路。
+- API 补齐使 vLLM 更贴近 OpenAI/Anthropic 兼容生态；死代码清理与 KVCacheManager 封装降低维护成本。
+- 项目正从"功能扩张期"转向"生态深化与工程成熟期"。
 
-## 四、对项目发展的整体影响
+## 4. 值得关注的技术点
 
-这批提交与 README"Easy, fast, and cheap"高度契合：性能类提交压低延迟与成本，易用性类提交扩展硬件与模型覆盖面，稳定性和安全类提交支撑生产可靠性。整体来看，vLLM 正从单一 GPU 推理引擎演进为覆盖多硬件、多并行策略（TP/PP/PCP/EPD）、多量化格式、多缓存层级与 Agent API 的全栈 LLM 服务基础设施，在持续收敛稳定性风险的同时为后续版本发布奠定了可靠基础。
+- **批不变性**：FlashInfer GDN prefill 保持批不变性，重视训练-推理一致性。
+- **MoE 性能**：H20 上 BF16 Triton 调优、专家 ID 查找去除 GPU 同步。
+- **PP 重构**：广播组交由 GroupCoordinator 统一管理，架构更清晰。
+- **稳定 ABI 迁移**：Octave ops 等向 libtorch stable ABI 迁移，预示扩展机制现代化。
+- **安全加固**：OpenCV 视频解码进程隔离。
+- **工程优化**：WekaFS 自动 checkpoint 预取、LRU 缓存命中优先、EPLB 异步故障上报。
+- 大量提交出现 AI 代理共同署名，AI 辅助开发已深度融入仓库工作流。
+
+## 5. 整体发展影响
+
+vLLM 从**广度**（AMD/RDNA 硬件与新模型覆盖）、**深度**（稀疏注意力、MoE 调优、量化前沿）与**稳定性**（大量 bug 修复、CI 治理、安全加固）三条主线支撑"易、快、廉"愿景；Rust 前端与投机解码的投入表明项目在探索下一代推理架构，CI 规范化则保障高速迭代下的质量，为多模态与大规模集群推理打下基础。
 
 ## 详细提交记录
+
+### [5ff9845](https://github.com/vllm-project/vllm/commit/5ff9845c4eaff1d8f68a63a4e0b58c0306099439)
+
+- **作者**: Bugen Zhao
+- **时间**: 2026-12-15T23:39:01Z
+- **提交信息**: [Frontend] Default `VLLM_USE_RUST_FRONTEND` to `auto` (#72769)
+
+Signed-off-by: Bugen Zhao <i@bugenzhao.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [1cc16e7](https://github.com/vllm-project/vllm/commit/1cc16e72b9496fdefc73995a57a11a1588d46e1f)
+
+- **作者**: Andreas Karatzas
+- **时间**: 2026-12-15T23:22:00Z
+- **提交信息**: [MRV2] Take main_stream from vLLM's current stream cache (#73039)
+
+Signed-off-by: Andreas Karatzas <akaratza@amd.com>
+Signed-off-by: Nick Hill <nickhill123@gmail.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+Co-authored-by: Nick Hill <nickhill123@gmail.com>
+
+### [ffba606](https://github.com/vllm-project/vllm/commit/ffba606339d1afb03cc9e8c213ec88da8ba220eb)
+
+- **作者**: karverma-amd
+- **时间**: 2026-12-15T23:16:47Z
+- **提交信息**: [ROCm][DSv4] MegaMoE: pick small/large/staged route from the DP-group max rows (#67584)
+
+Signed-off-by: karverma_amdeng <Karan.Verma+amdeng@amd.com>
+Co-authored-by: karverma_amdeng <Karan.Verma+amdeng@amd.com>
+Co-authored-by: Cursor <cursoragent@cursor.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [1bcea51](https://github.com/vllm-project/vllm/commit/1bcea51762dc7a3198e8ade3dfe1ea001ef098d7)
+
+- **作者**: Thang Nguyen
+- **时间**: 2026-12-15T22:54:57Z
+- **提交信息**: [CI] Route the Torch stable ABI audit to Kubernetes (#74435)
+
+Signed-off-by: Thang Nguyen <thangnguyenvn647@gmail.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [115be4c](https://github.com/vllm-project/vllm/commit/115be4c479af91f193471ef8b68aeb2546f804ee)
+
+- **作者**: Thang Nguyen
+- **时间**: 2026-12-15T22:53:48Z
+- **提交信息**: [1/6][-1G/11G CI test image][CI/Build][Docker] Drop unused CUDA static archives and .git from CUDA images (#69759)
+
+Signed-off-by: Thang Nguyen <thangnguyenvn647@gmail.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+
+### [2af4a99](https://github.com/vllm-project/vllm/commit/2af4a99950f5a9b6b0ed35ef002da711a35364be)
+
+- **作者**: afriedri-amd
+- **时间**: 2026-12-15T22:51:20Z
+- **提交信息**: [Bugfix][MM] Re-pin the Skywork-R1V PPL without the generation prompt (#74737)
+
+Signed-off-by: Andy Friedrich <afriedri@amd.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [243ad34](https://github.com/vllm-project/vllm/commit/243ad344ad2d58bfdf5e87178e60bdea4c669fb2)
+
+- **作者**: Matthew Bonanni
+- **时间**: 2026-12-15T21:47:37Z
+- **提交信息**: [HiSparse][Qwen4Exp] Support HiSparse with the NVFP4 QSA KV cache (#74707)
+
+Signed-off-by: Matthew Bonanni <mbonanni@redhat.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [345aeb1](https://github.com/vllm-project/vllm/commit/345aeb14afbd8dc969a8edfd22ad88a1243cc492)
+
+- **作者**: Nick Hill
+- **时间**: 2026-12-15T21:37:24Z
+- **提交信息**: [CI][ROCm] Expect DSpark draft EPLB registration on ROCm (#74725)
+
+Signed-off-by: Nick Hill <nickhill123@gmail.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [4151f47](https://github.com/vllm-project/vllm/commit/4151f474b7badc864cccb1f3578f72610c1d98ed)
+
+- **作者**: Jiangyun Zhu
+- **时间**: 2026-12-15T20:39:39Z
+- **提交信息**: [Core][KVConnector] Encapsulate KVCacheManager and KVCacheBlocks internals (#74533)
+
+Signed-off-by: zjy0516 <riverclouds.zhu@qq.com>
+
+### [8df9f23](https://github.com/vllm-project/vllm/commit/8df9f239fd6905e84495d9609e17d1bd62df671c)
+
+- **作者**: Chao-Ju Chen
+- **时间**: 2026-12-15T20:22:10Z
+- **提交信息**: [MM] Support mm_device_do_normalize for Llama 4 (#73302)
+
+Signed-off-by: RickyChen / 陳昭儒 <ricky.chen@infinirc.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [b1b6923](https://github.com/vllm-project/vllm/commit/b1b692399e3c7398fde8fe809651f54a03c67fef)
+
+- **作者**: Matthew Bonanni
+- **时间**: 2026-12-15T19:59:54Z
+- **提交信息**: [Recipe] Offer HiSparse on sparse-attention recipes, sized per GPU for the full context (#74702)
+
+Signed-off-by: Matthew Bonanni <mbonanni@redhat.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Misha Goin <mgoin64@gmail.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [c533cbd](https://github.com/vllm-project/vllm/commit/c533cbd4284fbc019305dfd16d75b2e9541ddf1c)
+
+- **作者**: Markus Hartikainen
+- **时间**: 2026-12-15T19:55:41Z
+- **提交信息**: [Recipe][ROCm] Qwen3.8-Flash-Next: prefill CUDA graphs to 16384 tokens on MI355X (#72942)
+
+Signed-off-by: Markus Hartikainen <markus.hartikainen@amd.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [a19e556](https://github.com/vllm-project/vllm/commit/a19e5568d7664d12db7c393a47b2659092a61184)
+
+- **作者**: Raya Elena Solano
+- **时间**: 2026-12-15T19:52:00Z
+- **提交信息**: [Bugfix] Accept port 0 in split_zmq_path with urllib3 < 2 (#72368)
+
+Signed-off-by: Raya Elena Solano <raya.solano@mbinf.de>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [129b87a](https://github.com/vllm-project/vllm/commit/129b87aefe3afe61429de86021743fdd5b96ef5a)
+
+- **作者**: Hyunjune Kim
+- **时间**: 2026-12-15T19:50:55Z
+- **提交信息**: [ROCm][Bugfix] Fix non-power-of-two sparse MLA split-K reduction (#61774)
+
+Signed-off-by: Hyunjune Kim <junekim1013@gmail.com>
+Co-authored-by: Douglas Lehr <91553416+dllehr-amd@users.noreply.github.com>
+Co-authored-by: JartX <sagformas@epdcenter.es>
+Co-authored-by: mergify[bot] <37929162+mergify[bot]@users.noreply.github.com>
+
+### [081d02e](https://github.com/vllm-project/vllm/commit/081d02e604cb31bb13695e6d9ad274606b8445de)
+
+- **作者**: Robert Esclapez
+- **时间**: 2026-12-15T19:35:29Z
+- **提交信息**: [ROCm] ROCM_RDNA_ATTN: full builds for a window covering max_model_len (#68395)
+
+Signed-off-by: Robert Esclapez Garcia <robert.garcia@amd.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Douglas Lehr <91553416+dllehr-amd@users.noreply.github.com>
+
+### [ce21d7a](https://github.com/vllm-project/vllm/commit/ce21d7a1b7a13b650558eb072275adce1b81ae4f)
+
+- **作者**: Raphaël Rialland
+- **时间**: 2026-12-15T19:06:35Z
+- **提交信息**: [Spec Decode][Watermarking] Allow watermarking with greedy drafts (#65961)
+
+Signed-off-by: Raphael Rialland <raphael.rialland@mistral.ai>
+Co-authored-by: Simon Veitner <sveitner@redhat.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [52dc1da](https://github.com/vllm-project/vllm/commit/52dc1da31b29f798bdfc133099994f5a527cde38)
+
+- **作者**: djramic
+- **时间**: 2026-12-15T18:31:24Z
+- **提交信息**: [CI][ROCm][DSv4.1] Fix flaky mono decode layers test on MI355 by widening the tie band (#74662)
+
+Signed-off-by: Djordje Ramic <djoramic@amd.com>
+
+### [585040b](https://github.com/vllm-project/vllm/commit/585040b5c97ea1484e398d033f86d4592a485452)
+
+- **作者**: frida-andersson
+- **时间**: 2026-12-15T18:29:45Z
+- **提交信息**: [Bugfix][ROCm][DeepSeek-V4.1] Fix the QX8B scratch test on gfx942 (#74682)
+
+Signed-off-by: Frida Andersson <fanderss@amd.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [46f4f56](https://github.com/vllm-project/vllm/commit/46f4f564d6d886ddcffe68aba00a61536db998ba)
+
+- **作者**: waizuichougou
+- **时间**: 2026-12-15T18:17:21Z
+- **提交信息**: [Bugfix][Frontend] Fix Unicode logprob offsets for echoed prompts (#70050)
+
+Signed-off-by: waizuichougou <2082431897@qq.com>
+Co-authored-by: Cyrus Leung <tlleungac@connect.ust.hk>
+
+### [b9c425d](https://github.com/vllm-project/vllm/commit/b9c425d4a97616359b778d69c2427bb82d23b31f)
+
+- **作者**: cjackal
+- **时间**: 2026-12-15T17:56:50Z
+- **提交信息**: [Bugfix][DSv3.2] Fix DCP ShardQ crash and keep models with shared indexer layers on the DCP path (#69465)
+
+Signed-off-by: cjackal <44624812+cjackal@users.noreply.github.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [67dd4bc](https://github.com/vllm-project/vllm/commit/67dd4bca3d915d2362b1b74bac2d8b6f0cd7def1)
+
+- **作者**: Ankit Raj
+- **时间**: 2026-12-15T17:48:55Z
+- **提交信息**: [Bugfix][HiSparse] Keep decode top-k rows across ShardQ's token-sharded call (#73601)
+
+Signed-off-by: Ankit1478 <119005879+Ankit1478@users.noreply.github.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [909fab8](https://github.com/vllm-project/vllm/commit/909fab855d0ee8ff3c5068f1b0b90eb1d15edbb3)
+
+- **作者**: lucas-santos-amd
+- **时间**: 2026-12-15T17:37:42Z
+- **提交信息**: [ROCm][Perf][MLA] Fold the decode RoPE + KV-cache write into the AITER fused decode query (#65717)
+
+Signed-off-by: Lucas Santos <Lucas.Santos@amd.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [4aad601](https://github.com/vllm-project/vllm/commit/4aad601ea9879ae1b67fdcdb9e62f7a1d4db54d2)
+
+- **作者**: Bugen Zhao
+- **时间**: 2026-12-15T17:34:05Z
+- **提交信息**: [Bugfix][Frontend] Treat null `chat_template_kwargs` as unset on every route (#74281)
+
+Signed-off-by: Bugen Zhao <i@bugenzhao.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+### [27304f4](https://github.com/vllm-project/vllm/commit/27304f45b5d424571210cbbc116c4a2a569d0430)
+
+- **作者**: Hung Hoang (黄兴）
+- **时间**: 2026-12-15T17:30:02Z
+- **提交信息**: [Bugfix][Pooling] Apply --default-chat-template-kwargs to the Jina reranker instruction (#74008)
+
+Signed-off-by: hungh <hungh@nvidia.com>
+Co-authored-by: Cursor Agent <cursoragent@cursor.com>
+Co-authored-by: Taneem Ibrahim <taneem.ibrahim@gmail.com>
+
+### [0f76e58](https://github.com/vllm-project/vllm/commit/0f76e58415bd1f1d6286033e398f9e0e75e3575a)
+
+- **作者**: danielafrimi
+- **时间**: 2026-12-15T17:26:41Z
+- **提交信息**: [Bugfix][Nemotron Shortcut] Drop the prebuilt launchers' runtime bit checks (#74566)
+
+Signed-off-by: Daniel Afrimi <dafrimi@nvidia.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [c66b3f8](https://github.com/vllm-project/vllm/commit/c66b3f8fa3d0cc9491e787913d408a0ec6806e50)
+
+- **作者**: deavgprime
+- **时间**: 2026-12-15T17:21:18Z
+- **提交信息**: [Doc] Note that --api-key does not cover the SageMaker LoRA /adapters routes (#67557)
+
+Signed-off-by: deavgprime <131144462+deavgprime@users.noreply.github.com>
+
+### [b6d55ee](https://github.com/vllm-project/vllm/commit/b6d55ee1f4109d894c8546ce50803ec4a669a2a6)
+
+- **作者**: eky-amd
+- **时间**: 2026-12-15T17:08:05Z
+- **提交信息**: [ROCm][Perf][Attention] AITER gluon attention backend for Qwen3.8-27B (#65248)
+
+Signed-off-by: Ethan Ky <ethan.ky@amd.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+Co-authored-by: Douglas Lehr <91553416+dllehr-amd@users.noreply.github.com>
+Co-authored-by: mergify[bot] <37929162+mergify[bot]@users.noreply.github.com>
+
+### [c5e0ae8](https://github.com/vllm-project/vllm/commit/c5e0ae883657bf60ef160c7bbd2f49a244a0fb51)
+
+- **作者**: Nicolò Lucchesi
+- **时间**: 2026-12-15T16:49:11Z
+- **提交信息**: [Model] Add Clipstral (#74062)
+
+Signed-off-by: NickLucche <nicolo.lucchesi@mistral.ai>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [99ba8f3](https://github.com/vllm-project/vllm/commit/99ba8f3a028da4730e76cb61a23c4f2214e959b6)
+
+- **作者**: fangyuchu
+- **时间**: 2026-12-15T16:28:09Z
+- **提交信息**: [Refactor][EEP] Make weight transfer and standby group setup overridable (#72455)
+
+Signed-off-by: TianZhuo <2770730562@qq.com>
+Signed-off-by: fangyuchu <fangyuchu@qq.com>
+Co-authored-by: tianzhuo <2770730562@qq.com>
+Co-authored-by: Tyler Michael Smith <tlrmchlsmth@gmail.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [8aab05c](https://github.com/vllm-project/vllm/commit/8aab05cd501bf0d8af76a4bea18b296ff40ac1cd)
+
+- **作者**: Taneem Ibrahim
+- **时间**: 2026-12-15T16:27:29Z
+- **提交信息**: [Frontend] Support up to 100 choices on Liquid d1 (#72180)
+
+Signed-off-by: Taneem Ibrahim <taneem.ibrahim@gmail.com>
+Co-authored-by: simon-veitner-redhat <sveitner@redhat.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
+
+### [2efa473](https://github.com/vllm-project/vllm/commit/2efa4738f9b5321d0e24163f42a13729288af854)
+
+- **作者**: liranschour
+- **时间**: 2026-12-15T16:08:12Z
+- **提交信息**: [KV Offload] Expose ucx_backend_params on the P2P secondary tier (#72425)
+
+Signed-off-by: Liran Schour <lirans@il.ibm.com>
+Co-authored-by: Claude Code <noreply@anthropic.com>
+Co-authored-by: vllm-agent <claw@inferact.ai>
 
 ### [ba1a4f2](https://github.com/vllm-project/vllm/commit/ba1a4f28d5e46f10b253fa0ab5e3c7db346d90e5)
 
@@ -2117,48 +2595,58 @@ Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 - **描述**: A framework for efficient model inference with omni-modality models
 - **语言**: Python
-- **星标数**: 8387
-- **最后更新**: 2026-12-15T15:58:38Z
+- **星标数**: 8405
+- **最后更新**: 2026-12-16T09:11:12Z
 
 ## 提交统计
 
-- **昨日提交总数**: 28
-- **提交者数量**: 23
-- **主要提交者**: Yuanbing Zhu, haic0, WeiQing Chen
+- **昨日提交总数**: 29
+- **提交者数量**: 24
+- **主要提交者**: MaciejBalaNV, Anjie Hou, pf67
 
 ## AI分析总结
 
-# vllm-omni 昨日提交分析（28 条）
+# vllm-omni 昨日提交分析（29 条）
 
 ## 1. 主要更新类型
-- **功能新增/模型接入**（约 10 条）：新增 Fish Audio Realtime1-Mini 全双工、Cosmos3-Nano-Sim-Transfer、MiniMax H3 注意力策略与 LoRA 融合等。
-- **性能优化/内核加速**（约 6 条）：Vidu S3 groupwise INT8 线性加速（SM89）、Step-Audio2 Token2Wav 加速、AMD VAE 图、Ascend W8A8 动态量化等。
-- **Bug 修复**（约 6 条）：Nemotron 离线示例、MixFusion hooks 挂载、`--parallel-stage-init` 可用性、MiniCPM-o GC 暂停等。
-- **重构/架构演进**（RFC 系列）：Duplex RL 就绪性、Diffusion 权重栈选择器与副本级权重管理协调。
-- **CI/构建**（约 5 条）：测试用例调度、GPU/ROCm 用例配置调整。
+- **功能新增**（约 12 条）：新模型接入、硬件支持、流式优化等
+- **性能优化**（约 6 条）：内核加速、图优化、量化支持
+- **Bug 修复**（约 6 条）：GC、checkpoint 加载、flag 注册等问题
+- **CI/构建**（约 4 条）：测试调度、流水线等待逻辑
+- **文档更新**（1 条）：二维码更新
+- **重构/清理**（约 2 条）：废弃组件移除、WebSocket 处理共享
 
 ## 2. 关键变更点与项目方向的关系
-README 强调"Easy, fast, cheap omni-modality model serving"，提交高度契合：
-- **多模态与全双工深化**：Fish Audio 全双工、MiniCPM-o/Ascend 优化、WebSocket 断连处理共享，强化实时语音/视频双工服务能力。
-- **"Fast"**：多硬件（NVIDIA SM89、Ascend 310P/950DT、AMD MI300、ROCm）内核与量化优化，覆盖 vLLM 生态典型的多后端部署需求。
-- **"Easy"**：修复 CLI 标志、离线示例、测试稳定性问题，降低用户使用门槛。
+- **多模态模型矩阵持续扩张**：新增 Open-H3 视频 4K 重生成 IC、Fish Audio Realtime1-Mini 全双工（TTS 系列）、Cosmos3-Nano-Sim-Transfer、LFM3-Omni 迁移到 Model Runner V2、MiniMax H3 注意力策略与 LoRA 融合等，直接呼应 README 中"omni-modality model serving"的定位。
+- **硬件覆盖广度**：AMD（MI300、VAE 图）、Ascend（310P W8A8 动态量化、950DT 流式、MiniCPM-o 单卡双工图）、NVIDIA SM89（Vidu S3 INT8 内核）多后端并进，体现"cheap"与普惠目标。
+- **全双工/流式体验深化**：Qwen3-Omni 流式语音优化默认开启、WebSocket 断连处理统一、Nemotron 离线示例修复，聚焦实时语音交互链路。
+- **Diffusion 权重管理架构演进**：RFC 01-2/01-4 引入权重栈选择器、进程所有权与副本级协调，是系统性重构而非零散修补。
 
 ## 3. 对项目的影响和潜在意义
-- **RL 训练就绪**（RFC 10536 3/3、weight-sync fence）：表明项目正从纯推理服务扩展到强化学习全生命周期支持，是重要的战略方向。
-- **Diffusion 权重管理 RFC**（01-2、01-4）：为多副本、多权重栈的扩散模型服务建立基础设施，支撑更复杂的生成式工作负载。
-- **模型面持续扩大**：MiniMax H3、LFM3-Omni（迁移到 Model Runner V2）、Vidu S3、Qwen3-Omni、Nemotron 等，巩固"omni-modality"覆盖面。
-- **CI 优化**：将重测试移至 nightly、按硬件特性配置用例，提升主线稳定性与反馈速度。
+- 项目进入**多模型、多硬件并行成熟期**，覆盖面从训练侧扩展到推理服务全链路。
+- **RL 就绪性**（capture 关闭、权重同步栅栏、准入控制）为后续强化学习对齐奠定基础。
+- 废弃 LingBot World tick 控制面等清理动作降低维护负担，代码库健康度提升。
 
 ## 4. 值得关注的技术点
-- **RFC 系列分步落地**（2/3、3/3、01-2、01-4）：体现项目采用渐进式架构演进，权重管理与 RL 就绪性有清晰设计文档。
-- **Model Runner V2 迁移**（LFM3-Omni）：核心执行框架的版本迭代信号。
-- **groupwise INT8 + DiT TRT + CAM++** 等细粒度优化：针对特定硬件代际（SM89）的深度调优。
-- **多处 AI 协作署名**（Claude 系列）：社区开发流程中 AI 辅助编码已成常态。
+- **MiniMax-H3 生态贯穿**：从注意力策略、LoRA 融合、VAE 图到 CI 用例与 stage-cache 测试，成为重点打磨对象。
+- **CUDA Graph 精细化**：MiniCPM-o 4.5 在 code2wav 捕获期间暂停 GC，解决长捕获窗口下的内存抖动。
+- **量化路径多元化**：Ascend W8A8 动态量化与 Vidu S3 groupwise INT8 内核并行推进。
+- **AI 辅助开发痕迹**：多条提交出现 Claude 系列模型的 Co-authored-by，反映协作模式变化。
 
-## 5. 对项目发展的综合影响
-这批提交显示 vllm-omni 正处于**高速扩张期**：横向上持续接入新模型与新硬件后端，纵向上通过 RFC 体系夯实 RL、Diffusion 权重管理等核心架构。项目在保持推理服务"易用、快速、低成本"主线的同时，正向**训练-推理一体化**和**多副本生产级部署**演进。大量 Bug 修复与 CI 调优表明团队在快速迭代中注重工程质量。整体上，这些变更将推动 vllm-omni 从"多模态推理引擎"成长为**全栈式 omni-modality 模型服务平台**，与其 README 定位一致，也为后续 RL 后训练与扩散模型大规模服务铺平道路。
+## 5. 对项目发展的整体影响
+结合 README"Easy, fast, and cheap"的愿景，本批提交在**广度**（更多模型与硬件）、**速度**（内核与图优化）、**易用性**（流式默认开启、bug 修复）三个维度同步推进。Diffusion 权重管理 RFC 系列与 RL readiness 提交表明项目正从"能跑"走向"可扩展的生产级服务"，为多模态实时应用（视频、语音、双工对话）提供更稳固的底座，整体朝着全栈 omni 服务平台的方向稳步演进。
 
 ## 详细提交记录
+
+### [b84d382](https://github.com/vllm-project/vllm-omni/commit/b84d382bced6b1b837f0955e0c1e58f53f5ca34e)
+
+- **作者**: SYLAR
+- **时间**: 2026-12-15T18:13:21Z
+- **提交信息**: [Model] Add Open-H3 Regenerate IC for video refinement up to 4K (#9777)
+
+Signed-off-by: SYLAR <125541396+lishunyang12@users.noreply.github.com>
+Signed-off-by: david6666666 <530634352@qq.com>
+Co-authored-by: david6666666 <530634352@qq.com>
 
 ### [7031b9c](https://github.com/vllm-project/vllm-omni/commit/7031b9cec7d223763fabc92d4cd7885263612533)
 
